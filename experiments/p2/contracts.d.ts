@@ -443,6 +443,7 @@ export type Kind2 =
   | "beam.tip"
   | "beam.line_load"
   | "shell.section"
+  | "shell.local_section"
   | "shell.symmetry"
   | "shell.clamped"
   | "shell.simple"

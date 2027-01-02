@@ -2593,6 +2593,26 @@ def record_simple_shell_supports(rows):
         row["limitation"] = (row.get("limitation") or "") + " " + limitation
 
 
+def record_local_shell_sections(rows):
+    scientific = "experiments/p3d/test_shell.py::test_segmented_shell_with_distinct_thickness"
+    interaction = ("experiments/p3d/design-review/p3d-segmented-shell-sections.png and "
+                   "experiments/p3d/design-review/p3d-segmented-shell-profile.png")
+    implementation = ["studio/core/geometry.py", "studio/core/meshing.py", "studio/core/physics.py",
+                      "studio/engineering/native.py", "studio/engineering/science.py", "web/src/Science.tsx"]
+    limitation = (" A stationary flat shell can use connected planar domains with disjoint local thicknesses. "
+                  "The native membrane control verifies continuous displacement and section compliance. "
+                  "Layered sections, dynamic local sections and per-region resultants remain open.")
+    for key in ("node:shell.local_section", "feature:shell.local_section"):
+        rows[key] = dict(state="Verified bounded", ui="Shell > Local Shell Section", implementation=implementation,
+                         scientific=scientific, interaction=interaction, limitation=limitation.strip())
+    for key in ("node:physics.shell", "node:geom.union", "node:shell.section", "node:results.derived", "register:P3", "register:G2"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + implementation))
+        row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"), interaction)))
+        row["limitation"] = (row.get("limitation") or "") + limitation
+
+
 def record_shell_cutout(rows):
     scientific = "experiments/p3d/test_shell.py::test_shell_membrane_around_a_circular_cutout"
     interaction = ("experiments/p3d/design-review/p3d-shell-cutout-stress.png and "
@@ -5018,6 +5038,7 @@ def inventory(main, extended, baseline):
     record_cylindrical_shell_dynamics(ledger["rows"])
     record_rectangular_shell_edge_and_stress(ledger["rows"])
     record_polygon_shell(ledger["rows"])
+    record_local_shell_sections(ledger["rows"])
     record_simple_shell_supports(ledger["rows"])
     record_shell_cutout(ledger["rows"])
     record_profile_coverage(ledger["rows"])

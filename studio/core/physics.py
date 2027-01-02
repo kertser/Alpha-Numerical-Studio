@@ -690,8 +690,11 @@ def _shell_solvers(ph, ctx):
     return [configuration]
 
 
+SHELL_THICKNESS = Prop("h", "Shell thickness:", default="2.5[mm]", unit="m", section="Section")
 feature("shell.section", "Elastic Shell Section", "shsec", "feature_domain", "domain", "material", _shell_section,
-        default=True, props=[Prop("h", "Shell thickness:", default="2.5[mm]", unit="m", section="Section")])
+        default=True, props=[SHELL_THICKNESS])
+feature("shell.local_section", "Local Shell Section", "shlocsec", "feature_domain", "domain", "material", _shell_section,
+        props=[SHELL_THICKNESS], description="Set thickness on selected flat shell domains.")
 feature("shell.clamped", "Clamped Shell Edge", "shfix", "feature_boundary", "boundary", "bc",
         lambda n, ctx, d=None: {f"{variable} {i}": 0. for variable in ("U", "DNU") for i in (1, 2, 3)})
 feature("shell.simple", "Simply Supported Shell Edge", "shpin", "feature_boundary", "boundary", "bc",
@@ -714,7 +717,7 @@ feature("shell.edge_load", "Shell Edge Load", "shq", "feature_boundary", "bounda
 define_physics(PhysicsDef(
     "shell", "Shell", "physics_solid", "Structural Mechanics", dims=("2Dsurf",), studies=("stationary", "time", "freq", "eigen"),
     order="1", orders=("1",), depvars={},
-    defaults=[("shell.section", "domain")], domain=["shell.section", "shell.pressure"],
+    defaults=[("shell.section", "domain")], domain=["shell.section", "shell.local_section", "shell.pressure"],
     boundary=["shell.symmetry", "shell.clamped", "shell.simple", "shell.edge_load"],
     mat_props=["E", "nu", "rho"], solvers=_shell_solvers, plots=lambda ph, sd, study: [],
     description="Isotropic shell under normal pressure or unloaded eigenfrequency on a flat surface or quarter-cylinder."))

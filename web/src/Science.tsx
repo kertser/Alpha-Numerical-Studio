@@ -576,6 +576,7 @@ export type Job = {
     plastic_state?: PlasticState
     rigid_stop?: RigidStopReport
     beam?: BeamTerminals
+    shell_sections?: { domain: number; thickness_m: number }[]
     mechanical_contacts?: MechanicalContactReport[]
     electrochemical_heat?: {
       unit: 'W' | 'W/m'
@@ -3889,6 +3890,8 @@ export function Science({
                     {result.plastic_state && result.source?.quantity.study === 'time' &&
                       <PlasticStateSummary report={result.plastic_state} source={result.source} />}
                     {result.beam && result.source && <BeamResults report={result.beam} source={result.source} />}
+                    {result.shell_sections && result.source &&
+                      <ShellSections sections={result.shell_sections} source={result.source} />}
                     {result.rigid_stop && result.source &&
                       <RigidStopSummary report={result.rigid_stop} source={result.source} />}
                     {result.source && result.mechanical_contacts?.map(report =>
@@ -4630,6 +4633,22 @@ type BeamTerminals = {
   reaction_sha256: string
   sections?: { domain: number; section: string; label: string; start_m: number; end_m: number;
     area_m2: number; moment2_m4: number; moment3_m4: number; torsion_m4: number; shear_factor: number }[]
+}
+
+function ShellSections({ sections, source }: {
+  sections: { domain: number; thickness_m: number }[]; source: FieldSource
+}) {
+  function exportSections() {
+    const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'domain', 'thickness_m']
+    const rows = sections.map(row => [source.run, source.revision, source.artifact, source.mesh_hash,
+      row.domain, row.thickness_m])
+    const csv = [columns, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
+    download(new Blob([csv], { type: 'text/csv' }), source.run + '-shell-sections.csv')
+  }
+  return <PropertySection title="Shell sections">
+    <PropertyFacts rows={sections.map(row => ['Domain ' + row.domain, describe(row.thickness_m*1000) + ' mm'])} />
+    <button type="button" onClick={exportSections}>Export shell sections (CSV)</button>
+  </PropertySection>
 }
 
 function BeamResults({ report, source }: { report: BeamTerminals; source: FieldSource }) {

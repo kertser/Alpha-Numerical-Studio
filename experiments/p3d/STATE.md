@@ -9,7 +9,7 @@ buckling, harmonic response, species and flow. All are bounded workflows.
 
 [Ledger](ledger.json) contains source pins, limitations and remaining IDs.
 List them with `python -c 'import json; print(*[(k,v["state"]) for k,v in json.load(open("experiments/p3d/ledger.json"))["rows"].items()])'`.
-377 partially qualified and 419 migration-pending entries include discovery leads. Twenty-two entries are verified within their stated beam and shell scopes. Function-level
+377 partially qualified and 419 migration-pending entries include discovery leads. Twenty-eight entries are verified within their stated scopes. Function-level
 coverage remains incomplete. Physical Windows and GPU acceptance, packaging
 and full remote regression remain open.
 
@@ -2743,3 +2743,9 @@ The conforming duct exercise uses 0.2–0.6 s on two Foundation 13 meshes. Three
 Linear 3D thermoelastic studies can use a positive Young’s modulus table with temperature in kelvins and values in pascals. The existing material editor selects the table. Elmer reads the temperature field in the elastic material law. Preflight checks the initial and prescribed temperatures against the table, and the archive verifies the range on the original thermomechanical frames. Results also reports the range of evaluated modulus values. The qualified scope uses stationary and transient small-strain thermoelasticity. Inelastic and reduced-dimensional variants remain open.
 
 Uniform heating of a fixed block gives stresses of −3.8, −7.2, −9.9 and −12.0 MPa from 301 to 304 K. The modulus changes from 190 to 150 GPa on the original time frames. At the stationary 303.5 K output the stress is −11.025 MPa. A separate stationary axial pull with a 300–304 K gradient and zero thermal expansion matches the integrated variable compliance within 0.028 nm across the mesh. Chromium at 825 px verified the authored table and temperature and modulus ranges, and exported the original −12 MPa stress profile. The native runs are `1365d474f06e4cc49921eddf99417385`, `de6800bb606d4837af22dda0257cf419` and `723f98973cb447f09380d7b2c89b3ba4`. [Controls](test_expansion.py) · [Transient stress](design-review/p3d-thermoelastic-modulus-transient.png) · [Gradient result](design-review/p3d-thermoelastic-modulus-gradient.png)
+
+### Connected flat shell regions with different thicknesses
+
+Union with interior edges retains conforming domains in a stationary planar shell. Local Shell Section overrides the default thickness on selected domains. Gmsh shares the interface nodes, and Elmer uses the native thickness of each region. Edge loads and supports use the existing exterior-selection rule. Results exports the compiled section thicknesses with the original mesh and artifact digests.
+
+A 60 × 10 mm shell with regions of 20 and 40 mm and thicknesses of 1 and 2 mm gives 0.571429 µm longitudinal motion under a 1,000 N/m edge force. The original nodal field follows the piecewise membrane compliance and remains continuous at the shared edge. Chromium at 825 px checked both exported sections and the [signed displacement profile](design-review/p3d-segmented-shell-profile.png) from `ef625aa5fce64f41a0f7d95a49c00b54`. The polygonal single-region membrane control also passes. Layered and dynamic sections and recovery of region-specific resultants remain open. [Numerical control](test_shell.py) · [Section export](design-review/p3d-segmented-shell-sections.png)

@@ -3,8 +3,10 @@ import json
 import struct
 
 import numpy as np
+import pytest
 
 from experiments.p3b2.test_science import Author, run_job
+from studio.engineering.contracts import Error
 from studio.engineering.fields import field_record, solution_archive
 from studio.engineering.service import Service
 from web.scene import Scene, render_data
@@ -689,3 +691,49 @@ def check_quarter_cylinder_dynamics(project, jobs, mesh_hash, radius, angular, p
             assert manifest["curvedShell"] and manifest["nativeShellEdges"] and manifest["referenceLines"] > 0
             assert manifest["source"]["quantity"]["study"] == study_kind
             assert manifest["source"]["field_hash"] == result["series"][index]["source"]["field_hash"]
+
+
+def test_segmented_shell_with_distinct_thickness(tmp_path):
+    from studio.engineering.fields import solution_archive
+
+    with Service.blank(tmp_path/"segmented-shell") as service:
+        a = Author(service)
+        a.edit("guided-model", dimension="2Dsurf", interfaces=["shell"], study="stationary")
+        first = a.insert("rectangle", w="20[mm]", h="10[mm]")
+        second = a.insert("rectangle", x="20[mm]", w="40[mm]", h="10[mm]")
+        a.insert("union", input=[first, second], interior=True)
+        a.prepare()
+        domains = [row["number"] for row in sorted(a.shape["entities"]["domain"], key=lambda row: row["bounds"][0])]
+        left, right = ([row["number"] for row in a.shape["entities"]["boundary"] if np.allclose(
+            [row["bounds"][0], row["bounds"][3]], coordinate, rtol=0, atol=1e-8)] for coordinate in (0., .06))
+        shared, = [row["number"] for row in a.shape["entities"]["boundary"] if len(row["up"]) == 2]
+        assert len(domains) == 2 and len(left) == len(right) == 1
+        a.assign("material", domains, E="70[GPa]", nu="0", rho="2700[kg/m^3]")
+        a.assign("shell.section", h="1[mm]")
+        a.assign("shell.local_section", [domains[1]], h="2[mm]")
+        a.assign("shell.clamped", left)
+        with pytest.raises(Error, match="exterior-required"):
+            a.assign("shell.edge_load", [shared], qx="1000[N/m]", qy="0", qz="0")
+        a.assign("shell.edge_load", right, qx="1000[N/m]", qy="0", qz="0")
+        a.size("1[mm]")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        result = job["result"]
+        assert result["convergence"] == "converged"
+        assert result["shell_sections"] == [dict(domain=domain, thickness_m=thickness)
+                                            for domain, thickness in zip(domains, (.001, .002), strict=True)]
+        source = result["source"]
+        blob = service.artifact(dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"]))
+        with solution_archive(blob, source) as sol:
+            x = sol.topo.nodes[:, 0]*sol.scale
+            displacement = sol.arrays(0)["u"]
+            expected = (1000/70e9)*(np.minimum(x, .02)/.001+np.maximum(x-.02, 0.)/.002)
+            np.testing.assert_allclose(displacement[:, 0], expected, atol=2e-10, rtol=0)
+            np.testing.assert_allclose(displacement[:, 1:], 0., atol=1e-10, rtol=0)
+            interface = sol._node_mask("domain", domains[:1]) & sol._node_mask("domain", domains[1:])
+            assert interface.sum() > 2
+            np.testing.assert_allclose(x[interface], .02, atol=1e-9, rtol=0)
+            print("Segmented shell", job["run"], displacement[x.argmax(), 0],
+                  float(max(abs(displacement[:, 0]-expected))), flush=True)

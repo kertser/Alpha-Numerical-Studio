@@ -70,7 +70,7 @@ PROPS = {"cd.er": (), "mp.ech": (), "mp.nitf": (), "mp.te": ("Tref",), "spf.inle
          "ht.temperature": ("T0",), "ht.heatflux": ("h", "Text"),
          "ec.pot": ("V0",), "ec.ground": (), "ht.init": ("T0",), "ec.init": ("V0",),
          "mesh.size": ("hmax", "hmin", "hcurve", "hgrad"), "local.size": ("hmax",)}
-DOMAIN = ("beam.line_load", "beam.segment_section", "shell.pressure", "acpr.src", "cd.electrode", "ht.fluid", "cir.vsource", "cir.isource", "mf.ecd", "mf.coil", "plate.load", "cd.source", "tds.reac", "solid.damp", "solid.maxwell", "solid.plastic", "spf.gravity", "spf.vf", "es.scharge", "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
+DOMAIN = ("beam.line_load", "beam.segment_section", "shell.pressure", "shell.local_section", "acpr.src", "cd.electrode", "ht.fluid", "cir.vsource", "cir.isource", "mf.ecd", "mf.coil", "plate.load", "cd.source", "tds.reac", "solid.damp", "solid.maxwell", "solid.plastic", "spf.gravity", "spf.vf", "es.scharge", "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
 PDE_UNITS = {"c": "m^2/s", "a": "1/s", "f": "1/s", "da": "1", "bx": "m/s", "by": "m/s",
              "bz": "m/s", "g": "m/s", "q": "m/s", "r": "1", "u0": "1"}
 REGION_VECTORS = ("position", "edge_u", "edge_v", "edge_w", "direction")
@@ -80,7 +80,8 @@ PROPS.update({"optics.raysrc": ("scale",), "optics.regsrc": REGION, "optics.medi
               "beam.section": ("A", "I2", "I3", "J", "kappa", "nx", "ny", "nz"),
               "beam.segment_section": ("A", "I2", "I3", "J", "kappa"), "beam.fixed": (),
               "beam.tip": ("Fx", "Fy", "Fz", "Mx", "My", "Mz"), "beam.line_load": ("qx", "qy", "qz"),
-              "shell.section": ("h",), "shell.pressure": ("p",), "shell.symmetry": (), "shell.clamped": (), "shell.simple": (),
+              "shell.section": ("h",), "shell.local_section": ("h",), "shell.pressure": ("p",),
+              "shell.symmetry": (), "shell.clamped": (), "shell.simple": (),
               "shell.edge_load": ("qx", "qy", "qz"),
               "cir.vsource": ("V0",), "cir.isource": ("I0",), "cir.resistor": ("R",),
               "mf.ecd": ("Jz",), "mf.coil": ("N", "I", "cross_section"), "mf.pot": ("A0",), "mf.pmc": (),
@@ -1453,7 +1454,7 @@ def assign(state, model, scope, change, node):
             "unsupported-coating")
     require((kind == "optics.raysrc") == (change.rays is not None), "ray-table-required")
     if model.component.get("sdim") == "2Dsurf":
-        require(kind in ("material", "mesh.size", "shell.section", "shell.pressure", "shell.symmetry", "shell.clamped",
+        require(kind in ("material", "mesh.size", "shell.section", "shell.local_section", "shell.pressure", "shell.symmetry", "shell.clamped",
                          "shell.simple", "shell.edge_load") and not change.algorithm,
                 "unsupported-shell-feature")
     if model.component.get("sdim") == "1D":
@@ -2970,7 +2971,7 @@ def assignment_group(kind):
     """Explicit conditions in a group compete at the same level and entity."""
     if kind in ("local.size", "mesh.distribution", "mesh.bl", "acpr.efc"):
         return None
-    return kind if kind in ("beam.segment_section", "solid.damp", "solid.maxwell", "solid.plastic", "ht.fluid") else kind.split(".")[0]
+    return kind if kind in ("beam.segment_section", "shell.local_section", "solid.damp", "solid.maxwell", "solid.plastic", "ht.fluid") else kind.split(".")[0]
 
 
 def shell_symmetry_edge(scope, item, axis):
@@ -3261,7 +3262,7 @@ def issues(state, model, refs=None):
                                and (harmonic or modal and modal.get("analysis") == "modal"))):
             if not conforming_domains(scope):
                 problems.append("Use a connected solid with shared faces between domains.")
-        elif route != "beam":
+        elif route not in ("beam", "shell"):
             problems.append("This formulation requires one domain")
     enclosure = enclosure_nodes(comp)
     if enclosure and (len(physics) != 1 or comp.get("sdim") != "3D" or not study
@@ -3628,12 +3629,18 @@ def issues(state, model, refs=None):
         geometry = comp.child("geometry")
         surface = shell_surface_kind(geometry)
         planar_shell = surface in SHELL_PLANAR_SURFACES
-        if len(domains) != 1 or surface is None or (surface not in SHELL_TRIANGULAR_SURFACES and len(edges) != 4):
-            problems.append("Build one flat face or quarter-cylinder. Use Difference to cut openings in a flat face.")
+        joined_faces = surface == "geom.union" and len(domains) > 1 and conforming_domains(scope)
+        if (surface is None or len(domains) != 1 and not joined_faces
+                or surface not in SHELL_TRIANGULAR_SURFACES and len(edges) != 4):
+            problems.append("Build a flat face, a connected union of flat faces or a quarter-cylinder.")
         else:
             section = shell.child("shell.section")
             if not section.meta.get("configured"):
                 issue("Set the thickness in Elastic Shell Section.", "shell-thickness-required", node=section, field="h")
+            local_sections = [n for n in shell.children if n.enabled and n.kind == "shell.local_section" and n.meta.get("assignment")]
+            if (joined_faces or local_sections) and (not planar_shell or not study or not study.child("study.stationary")):
+                issue("Use a stationary flat shell for joined faces and local sections.",
+                      "shell-local-section-study", node=local_sections[0] if local_sections else shell)
             normals = set()
             simple_supports = [n for n in shell.children if n.enabled and n.kind == "shell.simple" and n.meta.get("assignment")]
             for n in simple_supports:
@@ -4712,7 +4719,7 @@ def inspect(state, model, db, revision):
         if comp.get("sdim") == "2Dsurf":
             surface = shell_surface_kind(comp.child("geometry"))
             if surface == "geom.shellCylinder":
-                specs = [item for item in specs if item["kind"] != "shell.simple"]
+                specs = [item for item in specs if item["kind"] not in ("shell.simple", "shell.local_section")]
             triangles = surface in SHELL_TRIANGULAR_SURFACES
             mesh_title = "Free shell mesh · linear triangles" if triangles else "Mapped shell mesh · linear quadrilaterals"
             if triangles and "shell" in view["formulations"]:

@@ -572,6 +572,12 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         if route == "shell":
             if shell_surface_kind(model.component.child("geometry")) in SHELL_PLANAR_SURFACES:
                 names = ("shell_displacement", "shell_normal_displacement", "shell_director_change")
+                if len(mesh.bulk) > 1 or any(n.enabled and n.kind == "shell.local_section" for n in interfaces[0].children):
+                    deck = (path/"case.sif").read_text()
+                    sections = [dict(domain=domain, thickness_m=fields.material_constant(deck, "Shell Thickness", domain=domain))
+                                for domain in sorted(mesh.bulk)]
+                    require(all(section["thickness_m"] is not None for section in sections), "shell-section-evidence")
+                    extra["shell_sections"] = sections
         if maxwell:
             if route == "solid":
                 names = ("displacement",)
