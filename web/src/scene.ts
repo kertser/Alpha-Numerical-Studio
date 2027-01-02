@@ -291,6 +291,7 @@ export type Manifest = Geometry &
     elementOrder?: 1 | 2
     elementFamily?: 'line2' | 'quad4' | 'quad9' | 'triQuad4' | 'triQuad9' | 'hex8'
     curvedShell?: boolean
+    flatShell?: boolean
     nativeShellEdges?: boolean
     nativePlanarEdges?: boolean
     nativeHexEdges?: boolean
@@ -482,7 +483,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
     m.volumeGrid?.resolution !== expected.volume ||
     (m.nativePlanarEdges !== undefined && (m.nativePlanarEdges !== true || !l || m.surface !== 'domain' ||
       !['triQuad4', 'triQuad9'].includes(m.elementFamily ?? '') || !!m.cut || !!m.metric)) ||
-    (m.nativeShellEdges !== undefined && (m.nativeShellEdges !== true || !m.curvedShell || !l)) ||
+    (m.nativeShellEdges !== undefined && (m.nativeShellEdges !== true || !(m.curvedShell || m.flatShell) || !l)) ||
     (m.nativeHexEdges !== undefined && (m.nativeHexEdges !== true || !l || m.elementFamily !== 'hex8' || !!m.cut || !!m.metric)) ||
     (!!m.metric && (!!s || !m.run || !Object.hasOwn(metricNames, m.metric))) ||
     (m.cut &&
@@ -513,8 +514,9 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
         c > 250000 ||
         n > 250000 ||
         (!c && !l))) ||
-    (m.curvedShell !== undefined && (m.curvedShell !== true || m.elementFamily !== 'quad4' ||
-      m.surface !== 'domain' || !m.run || !!m.cut || !!m.metric || !!m.volumeGrid)) ||
+    (m.curvedShell !== undefined && m.flatShell !== undefined) ||
+    ([m.curvedShell, m.flatShell].some(shell => shell !== undefined && (shell !== true || m.elementFamily !== 'quad4' ||
+      m.surface !== 'domain' || !m.run || !!m.cut || !!m.metric || !!m.volumeGrid))) ||
     (m.elementFamily === 'line2' && (c !== 0 || !l || !m.run || m.surface !== 'domain' || !!m.cut || !!m.metric)) ||
     ![n, c, l].every((v, i) => Number.isSafeInteger(v) && v >= (m.cad || i === 2 || i === 1 && m.elementFamily === 'line2' ? 0 : 1) && v <= 750000)
   )

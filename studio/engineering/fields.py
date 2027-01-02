@@ -27,7 +27,7 @@ BEAM_FIELDS = {"beam_displacement": ("u", "m", XYZ), "beam_rotation": ("theta", 
 BEAM_MODES = {"beam_mode": ("u", "a.u.", XYZ), "beam_rotation_mode": ("theta", "a.u.", XYZ)}
 MODES = frozenset(("mode_shape", "plate_mode", *BEAM_MODES))
 SHELL_FIELDS = {"shell_displacement": ("u", "m", XYZ), "shell_director_change": ("dnu", "1", XYZ),
-                "shell_radial_displacement": ("shell.ur", "m", [])}
+                "shell_radial_displacement": ("shell.ur", "m", []), "shell_normal_displacement": ("shell.uz", "m", [])}
 ARRAY_NAMES.update({name: alias for name, (alias, _, _) in (BEAM_FIELDS | SHELL_FIELDS).items()})
 JOULE_SOURCE = "native_joule_heat"
 ARRAY_NAMES[JOULE_SOURCE] = "joule heating"
@@ -241,14 +241,21 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         require(name in getattr(sol, "beam_section_actions", {}), "beam-evidence")
         array = sol.beam_section_actions[name]
         layout = beam.SECTION_LAYOUT
-    elif name == "shell_radial_displacement":
+    elif name in ("shell_radial_displacement", "shell_normal_displacement"):
         require("u" in grid.point_data, "field-mismatch")
-        coordinates = sol.topo.nodes[:, :2]
-        radius = np.hypot(*coordinates.T)
         displacement = grid.point_data["u"]
-        require((radius > 0).all() and displacement.shape == (len(radius), 3), "field-mismatch")
-        array = np.sum(displacement[:, :2]*coordinates, axis=1)/radius
-        layout = "Native shell displacement projected onto the radial direction about global Z"
+        xyz = sol.topo.nodes
+        require(displacement.shape == (len(xyz), 3), "field-mismatch")
+        if name == "shell_normal_displacement":
+            require(np.ptp(xyz[:, 2]) <= 1e-10*np.ptp(xyz, axis=0).max(), "field-mismatch")
+            array = displacement[:, 2]
+            layout = "Native shell displacement along global +Z"
+        else:
+            coordinates = xyz[:, :2]
+            radius = np.hypot(*coordinates.T)
+            require((radius > 0).all(), "field-mismatch")
+            array = np.sum(displacement[:, :2]*coordinates, axis=1)/radius
+            layout = "Native shell displacement projected onto the radial direction about global Z"
     elif name in thermal.QUANTITIES:
         recovered = thermal.recover(sol, frame)
         require(name in recovered, "field-mismatch")

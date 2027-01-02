@@ -2123,6 +2123,25 @@ def record_cylindrical_shell(rows):
         row["limitation"] += " Includes the bounded stationary quarter-cylinder shell route."
 
 
+def record_rectangular_shell(rows):
+    scientific = "experiments/p3d/test_shell.py::test_clamped_rectangular_shell"
+    interaction = "experiments/p3d/design-review/p3d-flat-shell-bending.png"
+    implementation = rows["node:physics.shell"]["implementation"]
+    limitation = ("Stationary small-deflection bending of one isotropic rectangular mid-surface in XY "
+                  "with constant thickness, uniform normal pressure and clamped boundary curves.")
+    for prefix in ("node:", "feature:"):
+        rows.setdefault(prefix+"shell.clamped", {}).update(
+            state="Verified bounded", ui="Shell > Clamped Shell Edge", implementation=implementation,
+            scientific=scientific, interaction=interaction, limitation=limitation)
+    for key in ("node:geom.rectangle", "node:physics.shell", "node:shell.section", "feature:shell.section",
+                "node:shell.pressure", "feature:shell.pressure", "register:G2", "node:results.datasets",
+                "node:results.derived", "node:plot.deform"):
+        row = rows[key]
+        row["scientific"] = ((row.get("scientific") or "") + " " + scientific).strip()
+        row["interaction"] = ((row.get("interaction") or "") + " " + interaction).strip()
+        row["limitation"] = ((row.get("limitation") or "") + " " + limitation).strip()
+
+
 def record_plate_bending(rows):
     for key in ("node:physics.plate", "node:plate.lemm", "node:plate.load"):
         row = rows[key]
@@ -4423,6 +4442,7 @@ def inventory(main, extended, baseline):
     record_beam_section_resultants(ledger["rows"])
     record_offset_sensor_arm(ledger["rows"])
     record_cylindrical_shell(ledger["rows"])
+    record_rectangular_shell(ledger["rows"])
     return ledger
 
 

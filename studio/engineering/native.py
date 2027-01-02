@@ -552,6 +552,10 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 and np.array_equal(sol.topo.nodes, mesh.nodes), "evidence-mismatch")
         terminal = route == "es" and model.component.child("physics.es").child("es.terminal")
         names = ["temperature"] if not route else ("terminal_potential",) if terminal else formulations.ROUTES[route].fields
+        if route == "shell":
+            rectangle = model.component.child("geometry").child("geom.rectangle")
+            if rectangle and rectangle.enabled:
+                names = ("shell_displacement", "shell_normal_displacement", "shell_director_change")
         if maxwell:
             if route == "solid":
                 names = ("displacement",)

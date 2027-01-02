@@ -75,7 +75,7 @@ def _geom_children(node: Node):
     if sd == 1:
         return ["geom.line"]
     if comp and comp.get("sdim") == "2Dsurf":
-        return ["geom.shellCylinder"]
+        return ["geom.rectangle", "geom.shellCylinder"]
     return GEOM3D if sd == 3 else GEOM2D
 
 

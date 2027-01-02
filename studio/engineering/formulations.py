@@ -20,9 +20,9 @@ class Route:
 
 
 ROUTES = {
-    "shell": Route("Curved elastic shell · ShellSolver", ("E", "nu", "rho"), ("shell.symmetry",),
+    "shell": Route("Elastic shell · ShellSolver", ("E", "nu", "rho"), ("shell.symmetry", "shell.clamped"),
                    ("shell_displacement", "shell_radial_displacement", "shell_director_change"), "experiments/p3d/test_shell.py",
-                   "A single quarter-cylinder with constant thickness, normal pressure and three plane symmetries.",
+                   "A rectangular clamped surface or a symmetric quarter-cylinder with constant thickness and normal pressure.",
                    dimension=2, element="quadrilateral4"),
     "beam": Route("Timoshenko beam · BeamSolver3D", ("E", "nu", "rho"), ("beam.fixed", "beam.tip"),
                   ("beam_displacement", "beam_rotation"), "experiments/p3d/test_beam.py",

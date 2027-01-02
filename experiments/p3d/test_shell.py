@@ -1,4 +1,4 @@
-"""Quarter-cylinder membrane verification on the original curved shell mesh."""
+"""Membrane and bending verification on the original shell meshes."""
 import json
 import struct
 
@@ -71,3 +71,66 @@ def check_archive(service, job):
     assert manifest["source"]["evaluation"]["checksum"] == actual["hash"]
     print(job["run"], result["mesh"]["elements"], radial.min(), radial.max(), u[:, 2].min())
     return np.max(np.abs(radial - expected))
+
+
+def test_clamped_rectangular_shell(tmp_path):
+    length, width, thickness, young, pressure = .6, .24, .005, 70e9, 100.
+    project = tmp_path/"rectangular-shell"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.edit("guided-model", dimension="2Dsurf", interfaces=["shell"], study="stationary")
+        a.insert("rectangle", w="600[mm]", h="240[mm]")
+        a.prepare()
+        a.assign("material", [1], E="70[GPa]", nu="0", rho="2700[kg/m^3]")
+        a.assign("shell.section", h="5[mm]")
+        a.assign("shell.pressure", [1], p="100[Pa]")
+        assert any(item["code"] == "shell-clamp-required" for item in a.science()["issue_refs"].values())
+        left, = (edge["number"] for edge in a.shape["entities"]["boundary"]
+                 if max(abs(edge["bounds"][0]), abs(edge["bounds"][3])) < 1e-8)
+        a.assign("shell.clamped", [left])
+        science = a.science()
+        assert not science["diagnostics"], science["diagnostics"]
+        jobs = []
+        for size in ("30[mm]", "15[mm]"):
+            a.size(size)
+            mesh = run_job(a, "generate-mesh", component=science["component"])
+            assert mesh["result"]["asset"]["family"] == "quadrilateral"
+            jobs.append(run_job(a, "compute", study=science["study"], mesh=mesh["run"]))
+
+    with Service(project) as service:
+        a = Author(service)
+        errors = []
+        for job in jobs:
+            result = a.call("run", run=job["run"])["result"]
+            assert result["convergence"] == "converged"
+            source = result["source"]
+            address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+            blob = service.artifact(address)
+            with solution_archive(blob, source) as sol:
+                assert [row["name"] for row in result["fields"]] == [
+                    "shell_displacement", "shell_normal_displacement", "shell_director_change",
+                ]
+                record, normal = field_record(sol, "shell_normal_displacement", job["intent"]["component"], with_array=True)
+                assert record == result["fields"][1]
+                xyz = sol.topo.nodes*sol.scale
+                x, y, z = xyz.T
+                np.testing.assert_allclose([x.max(), y.max()], [length, width], atol=1e-12)
+                assert not z.any()
+                flexural = young*thickness**3/12
+                bending = pressure*x**2*(6*length**2-4*length*x+x**2)/(24*flexural)
+                shear = pressure*x*(length-x/2)/((5/6)*(young/2)*thickness)
+                np.testing.assert_allclose(normal, bending+shear, atol=2e-6, rtol=0)
+                errors.append(float(np.max(np.abs(normal-bending-shear))))
+                native = sol.arrays(0)
+                fixed = x == 0
+                assert not native["u"][fixed].any() and not native["dnu"][fixed].any()
+            packet = render_data(service, Scene(**address, op="scene", revision=job["revision"],
+                                 evaluation=dict(field=record["name"], checksum=record["hash"],
+                                                 name=record["name"], derived=False),
+                                 deformation=dict(scale=20, phase_deg=0, outline=True)))
+            size, = struct.unpack_from("<I", packet)
+            manifest = json.loads(packet[4:4+size])
+            assert manifest["flatShell"] and manifest["nativeShellEdges"] and manifest["referenceLines"] > 0
+            assert manifest["source"]["evaluation"]["checksum"] == record["hash"]
+            print("Rectangular shell", job["run"], normal.max(), errors[-1], flush=True)
+        assert errors[1] < errors[0]

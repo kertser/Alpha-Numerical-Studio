@@ -83,6 +83,7 @@ const catalogue = new Map<string, Description>([
   ['displacement', ['Displacement', 'solid.u_vec', 'u magnitude deformation']],
   ['shell_displacement', ['Shell displacement', 'u', 'curved shell translation magnitude']],
   ['shell_radial_displacement', ['Shell radial displacement', 'uᵣ', 'cylindrical shell radial expansion']],
+  ['shell_normal_displacement', ['Shell normal displacement', 'u_z', 'transverse planar shell bending']],
   ['shell_director_change', ['Change in shell director', 'Δn', 'shell normal change']],
   ['beam_displacement', ['Beam displacement', 'u', 'beam deflection translation magnitude']],
   ['beam_mode', ['Beam mode displacement', 'u', 'eigenmode bending translation']],

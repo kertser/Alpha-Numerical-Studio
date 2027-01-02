@@ -441,6 +441,7 @@ export type Kind2 =
   | "beam.line_load"
   | "shell.section"
   | "shell.symmetry"
+  | "shell.clamped"
   | "shell.pressure"
   | "plate.lemm"
   | "plate.load"

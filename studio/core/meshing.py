@@ -403,11 +403,16 @@ class Mesher:
             if embedded:
                 curves = geo.tag_of["boundary"]
                 groups = {}
+                rectangle = self.geom_node.child("geom.rectangle")
                 for num, tag in curves.items():
-                    groups.setdefault(gmsh.model.getType(1, tag), []).append(num)
-                if (set(groups) != {"Circle", "Line"} or any(len(group) != 2 for group in groups.values())
-                        or len(geo.numbers["domain"]) != 1):
-                    raise GeometryError("Build one quarter-cylinder with four boundary curves")
+                    curve_kind = gmsh.model.getType(1, tag)
+                    if curve_kind == "Line" and rectangle and rectangle.enabled:
+                        bounds = geo.bbox_of["boundary"][num]
+                        curve_kind = "x" if bounds[3]-bounds[0] > bounds[4]-bounds[1] else "y"
+                    groups.setdefault(curve_kind, []).append(num)
+                if (set(groups) not in ({"Circle", "Line"}, {"x", "y"})
+                        or any(len(group) != 2 for group in groups.values()) or len(geo.numbers["domain"]) != 1):
+                    raise GeometryError("Build one rectangle or quarter-cylinder with four boundary curves")
                 counts = {kind: max(2, math.ceil(max(geo.measure["boundary"][i] for i in group)/(hmax*geo.scale)))
                           for kind, group in groups.items()}
                 if math.prod(counts.values()) > 200000:

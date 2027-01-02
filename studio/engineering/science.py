@@ -77,7 +77,7 @@ REGION = ("power", *(key for key, (vector, _) in REGION_FIELDS.items() if vector
 PROPS.update({"optics.raysrc": ("scale",), "optics.regsrc": REGION, "optics.medium": ("n", "scattering", "g"), "optics.surfsrc": ("power",), "optics.finish": ("R",), "optics.detector": (),
               "beam.section": ("A", "I2", "I3", "J", "kappa", "nx", "ny", "nz"), "beam.fixed": (),
               "beam.tip": ("Fx", "Fy", "Fz", "Mx", "My", "Mz"), "beam.line_load": ("qx", "qy", "qz"),
-              "shell.section": ("h",), "shell.pressure": ("p",), "shell.symmetry": (),
+              "shell.section": ("h",), "shell.pressure": ("p",), "shell.symmetry": (), "shell.clamped": (),
               "cir.vsource": ("V0",), "cir.isource": ("I0",), "cir.resistor": ("R",),
               "mf.ecd": ("Jz",), "mf.coil": ("N", "I", "cross_section"), "mf.pot": ("A0",), "mf.pmc": (),
               "plate.lemm": ("h",), "plate.load": ("q",), "plate.simple": (), "plate.clamped": (),
@@ -236,7 +236,7 @@ def variant_of(node):
 
 INITIAL = ("cd.init", "pde.init", "tds.init", "spf.init", "ht.init", "ec.init", "es.init")
 BOUNDARY = ("cd.ies", "cd.epot", "cd.egnd", "cd.encd", "dg.pnmv", "optics.finish", "optics.surfsrc", "optics.detector", "mf.pot", "mf.pmc", "plate.clamped", "plate.simple", "plate.disp", "es.infinity", "acpr.swr", "acpr.efc", "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "cd.pot", "cd.ncd", "cd.sym", "cd.es", "pde.dir", "pde.flux", "tds.esc", "tds.conc", "tds.flux", "tds.sym", "tds.outflow", "spf.wall", "spf.open", "spf.symmetry", "es.ground", "es.pot", "es.terminal", "es.scd", "ec.ncd", "solid.roller", "solid.symmetry", "solid.spring", "solid.disp", "ht.radiation", "ht.enclosure", "ht.symmetry",
-            "spf.inlet", "spf.outlet", "solid.fixed", "solid.bload", "solid.stop", "beam.fixed", "beam.tip", "shell.symmetry",
+            "spf.inlet", "spf.outlet", "solid.fixed", "solid.bload", "solid.stop", "beam.fixed", "beam.tip", "shell.symmetry", "shell.clamped",
             "ht.temperature", "ht.heatflux", "ec.pot", "ec.ground")
 # Reviewed constant solid snapshots. A material with three numeric properties can
 # also be a fluid or have zero conductivity. Do not infer eligibility from syntax.
@@ -1447,7 +1447,7 @@ def assign(state, model, scope, change, node):
             "unsupported-coating")
     require((kind == "optics.raysrc") == (change.rays is not None), "ray-table-required")
     if model.component.get("sdim") == "2Dsurf":
-        require(kind in ("material", "mesh.size", "shell.section", "shell.pressure", "shell.symmetry") and not change.algorithm,
+        require(kind in ("material", "mesh.size", "shell.section", "shell.pressure", "shell.symmetry", "shell.clamped") and not change.algorithm,
                 "unsupported-shell-feature")
     if model.component.get("sdim") == "1D":
         require(kind in ("material", "mesh.size", "beam.section", "beam.fixed", "beam.tip", "beam.line_load") and not change.algorithm,
@@ -3541,24 +3541,30 @@ def issues(state, model, refs=None):
     elif route == "shell":
         shell = comp.child("physics.shell")
         domains, edges = (scope["entities"][level] for level in ("domain", "boundary"))
-        quarter = comp.child("geometry").child("geom.shellCylinder")
-        if len(domains) != 1 or len(edges) != 4 or not quarter:
-            problems.append("Build one quarter-cylinder with four boundary curves.")
+        geometry = comp.child("geometry")
+        surfaces = {node.kind for node in geometry.children if node.enabled}
+        quarter, rectangle = ("geom."+kind in surfaces for kind in ("shellCylinder", "rectangle"))
+        if len(domains) != 1 or len(edges) != 4 or quarter == rectangle:
+            problems.append("Build one rectangle or quarter-cylinder with four boundary curves.")
         else:
             section = shell.child("shell.section")
             if not section.meta.get("configured"):
                 issue("Set the thickness in Elastic Shell Section.", "shell-thickness-required", node=section, field="h")
-            else:
-                thickness = evaluate(model)[section.tag]["h"]["si"]
-                arc = next((edge for edge in edges if shell_symmetry_edge(scope, edge, "z")), None)
-                if arc is None or thickness >= .2*arc["measure"]/math.pi:
-                    issue("Use a shell thickness smaller than one tenth of the mid-surface radius.",
-                          "shell-thickness-range", node=section, field="h")
-            conditions = [n for n in shell.children if n.enabled and n.kind == "shell.symmetry" and n.meta.get("assignment")]
-            axes = sorted(n.get("axis") for n in conditions)
-            if axes != list("xyz") or not all(shell_symmetry_edge(scope, edges[n.selection.entities[0]-1], n.get("axis"))
-                                               for n in conditions):
-                problems.append("Set one shell symmetry on each of the X = 0, Y = 0 and Z = 0 boundaries.")
+            if quarter:
+                if section.meta.get("configured"):
+                    thickness = evaluate(model)[section.tag]["h"]["si"]
+                    arc = next((edge for edge in edges if shell_symmetry_edge(scope, edge, "z")), None)
+                    if arc is None or thickness >= .2*arc["measure"]/math.pi:
+                        issue("Use a shell thickness smaller than one tenth of the mid-surface radius.",
+                              "shell-thickness-range", node=section, field="h")
+                conditions = [n for n in shell.children if n.enabled and n.kind == "shell.symmetry" and n.meta.get("assignment")]
+                axes = sorted(n.get("axis") for n in conditions)
+                if axes != list("xyz") or not all(shell_symmetry_edge(scope, edges[n.selection.entities[0]-1], n.get("axis"))
+                                                   for n in conditions):
+                    problems.append("Set one shell symmetry on each of the X = 0, Y = 0 and Z = 0 boundaries.")
+            elif "shell.clamped" not in kinds:
+                issue("Clamp at least one shell edge to restrain the rectangular mid-surface.",
+                      "shell-clamp-required", node=shell, command="input-shell.clamped")
         if "shell.pressure" not in kinds:
             problems.append("Apply Normal Pressure to the shell mid-surface.")
     elif route == "beam":
