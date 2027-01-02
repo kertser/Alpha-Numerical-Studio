@@ -756,3 +756,34 @@ def test_segmented_shell_with_distinct_thickness(tmp_path):
             np.testing.assert_allclose(regional["shell_top"][0], -stress, rtol=.01)
             np.testing.assert_allclose(regional["shell_bottom"][0], stress, rtol=.01)
         print("Regional shell bending", bending["run"], flush=True)
+
+        a.edit("remove-input", node=load)
+        a.edit("change-study", study=view["study"], kind="eigen")
+        # Match the displacement and the axial force at the interface. With A2/A1=2
+        # and lengths l and 2l, the first axial root solves cot(k*l) = 2*tan(2*k*l).
+        k = np.arctan(1/np.sqrt(5))/.02
+        expected_frequency = k*np.sqrt(70e9/2700)/(2*np.pi)
+        a.edit("configure-eigen", study=view["study"], modes=1, analysis="modal",
+               shift=f"{expected_frequency*.999:.12g}[Hz]")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mode = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        mode_result = mode["result"]
+        assert mode_result["convergence"] == "converged"
+        assert [row["thickness_m"] for row in mode_result["shell_sections"]] == [.001, .002]
+        mode_frame, = mode_result["series"]
+        frequency = mode_frame["source"]["quantity"]["frequency_Hz"]
+        np.testing.assert_allclose(frequency, expected_frequency, rtol=5e-5)
+        source = mode_result["source"]
+        blob = service.artifact(dict(version=1, project=service.project, run=mode["run"], artifact=source["artifact"]))
+        with solution_archive(blob, source) as sol:
+            x = sol.topo.nodes[:, 0]*sol.scale
+            field, displacement = field_record(sol, "shell_mode", mode["intent"]["component"], 0, with_array=True)
+            _, directors = field_record(sol, "shell_director_mode", mode["intent"]["component"], 0, with_array=True)
+            assert field == mode_frame["fields"][0]
+            tip = displacement[x.argmax(), 0]
+            expected_shape = np.where(x <= .02, np.sin(k*x)*np.cos(k*.04)/np.sin(k*.02), np.cos(k*(.06-x)))
+            np.testing.assert_allclose(displacement[:, 0]/tip, expected_shape, atol=1e-4, rtol=0)
+            np.testing.assert_allclose(displacement[:, 1:]/tip, 0., atol=1e-4, rtol=0)
+            np.testing.assert_allclose(directors/tip, 0., atol=1e-6, rtol=0)
+        print("Segmented shell axial mode", mode["run"], frequency, expected_frequency, flush=True)

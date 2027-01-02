@@ -3638,8 +3638,8 @@ def issues(state, model, refs=None):
             if not section.meta.get("configured"):
                 issue("Set the thickness in Elastic Shell Section.", "shell-thickness-required", node=section, field="h")
             local_sections = [n for n in shell.children if n.enabled and n.kind == "shell.local_section" and n.meta.get("assignment")]
-            if (joined_faces or local_sections) and (not planar_shell or not study or not study.child("study.stationary")):
-                issue("Use a stationary flat shell for joined faces and local sections.",
+            if (joined_faces or local_sections) and (not planar_shell or not (modal or study and study.child("study.stationary"))):
+                issue("Use a stationary or unloaded eigenfrequency study on a flat shell for joined faces and local sections.",
                       "shell-local-section-study", node=local_sections[0] if local_sections else shell)
             normals = set()
             simple_supports = [n for n in shell.children if n.enabled and n.kind == "shell.simple" and n.meta.get("assignment")]

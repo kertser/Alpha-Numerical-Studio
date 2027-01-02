@@ -2634,6 +2634,26 @@ def record_shell_region_resultants(rows):
 
 
 
+def record_local_shell_modes(rows):
+    scientific = "experiments/p3d/test_shell.py::test_segmented_shell_with_distinct_thickness"
+    interaction = "experiments/p3d/design-review/p3d-shell-segment-mode.png"
+    implementation = ["studio/engineering/science.py", "studio/core/physics.py", "studio/engineering/native.py"]
+    for key in ("node:shell.local_section", "feature:shell.local_section", "node:physics.shell",
+                "node:study.eigen", "node:results.datasets", "register:P3"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + implementation))
+        if scientific not in (row.get("scientific") or ""):
+            row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"), interaction)))
+        earlier = (row.get("limitation") or "").replace(
+            "Layered and dynamic local sections remain open.", "Layered sections and forced response remain open.")
+        row["limitation"] = earlier + (
+            " The same conforming flat shell mesh admits unloaded linear modes with local isotropic thickness. "
+            "The stepped strip control checks its first axial frequency and normalized mode shape against "
+            "the displacement and axial force matching conditions. Uses one solver process.")
+
+
+
 def record_shell_cutout(rows):
     scientific = "experiments/p3d/test_shell.py::test_shell_membrane_around_a_circular_cutout"
     interaction = ("experiments/p3d/design-review/p3d-shell-cutout-stress.png and "
@@ -5061,6 +5081,7 @@ def inventory(main, extended, baseline):
     record_polygon_shell(ledger["rows"])
     record_local_shell_sections(ledger["rows"])
     record_shell_region_resultants(ledger["rows"])
+    record_local_shell_modes(ledger["rows"])
     record_simple_shell_supports(ledger["rows"])
     record_shell_cutout(ledger["rows"])
     record_profile_coverage(ledger["rows"])
