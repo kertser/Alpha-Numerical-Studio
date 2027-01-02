@@ -1020,6 +1020,16 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             names = ("pressure", "velocity")
         if route == "acpr" and timed:
             names = ("transient_acoustic_pressure",)
+            deck = (path/"case.sif").read_text()
+            diffusivity = {region: value for material in model.component.child("materials").children
+                           if material.enabled and material.meta.get("assignment")
+                           if (value := intent["inputs"].get(material.tag, {}).get("sound_diffusivity", {}).get("si", 0)) > 0
+                           for region in material.selection.resolve(mesh.bulk)}
+            if diffusivity:
+                require(all(fields.material_constant(deck, "Sound Damping", domain=region) == value
+                            for region, value in diffusivity.items()), "acoustic-diffusivity-evidence")
+                extra["acoustic_diffusivity"] = [dict(domain=region, diffusivity_m2_s=value)
+                                               for region, value in sorted(diffusivity.items())]
         primary = names[0]
         field_name = {"az_phasor": "az_amplitude", "acoustic_phasor": "pressure_amplitude", "mode_shape": "mode_norm", "beam_mode": "beam_mode_norm", "shell_mode": "shell_mode_norm", "displacement": "displacement_norm",
                       "displacement_phasor": "displacement_amplitude", "beam_displacement_phasor": "beam_displacement_amplitude",

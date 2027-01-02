@@ -483,6 +483,7 @@ export type Job = {
       boundary_layers?: { node: string; boundaries: number[]; first: number; layers: number; stretch: number; thickness: number }[]
     }
     domain_history?: DomainHistory
+    acoustic_diffusivity?: { domain: number; diffusivity_m2_s: number }[]
     heat_monitors?: HeatMonitorArchive[]
     series?: (Dataset & {
       acoustic_power?: AcousticPowerReport
@@ -4082,6 +4083,10 @@ export function Science({
                             run: result.source!.run, revision: result.source!.revision, artifact: result.source!.artifact,
                           } },
                         }) : undefined} />}
+                    {!!result.acoustic_diffusivity?.length && <PropertySection title="Viscous acoustic attenuation">
+                      <PropertyFacts rows={result.acoustic_diffusivity.map(({ domain, diffusivity_m2_s }) =>
+                        ['Domain ' + domain + ' diffusivity', describe(diffusivity_m2_s) + ' m²/s'])} />
+                    </PropertySection>}
                     <SubmittedSchedules title={result.source?.quantity.field === 'transient_acoustic_pressure'
                       ? 'Submitted acoustic excitation' : result.load_schedules?.some(schedule => schedule.unit === 'm')
                         ? 'Submitted motion and load schedules' : 'Submitted load schedules'} kind="load" schedules={result.load_schedules}

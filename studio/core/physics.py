@@ -2306,20 +2306,34 @@ define_physics(PhysicsDef(
 
 # =========================================================================== Pressure Acoustics
 ACOUSTIC_FREQUENCY_ONLY = frozenset(("acpr.src", "acpr.imp", "acpr.swr", "acpr.efc"))
+ACOUSTIC_INVISCID_BOUNDARIES = frozenset(("acpr.nacc", "acpr.pwr"))
 
 
 def _acpr_material(node, ctx, domain):
+    from .sif import SifError
+
     values = {"Sound Speed": ctx.matval(node, "c", domain), "Density": ctx.matval(node, "rho", domain)}
     material = ctx.material_for(domain)
-    if material and material.get("values").get("sound_damping"):
-        damping = ctx.matval(node, "sound_damping", domain)
-        if ctx.step.kind == "study.time":
-            from .sif import SifError
-
-            if damping.depends or float(damping.text.removeprefix("Real ")) != 0.:
-                raise SifError("Transient pressure acoustics requires lossless fluids.")
-        else:
-            values["Sound Damping"] = damping
+    entries = material.get("values") if material else {}
+    timed = ctx.step.kind == "study.time"
+    applicable, incompatible = (("sound_diffusivity", "sound_damping") if timed
+                                else ("sound_damping", "sound_diffusivity"))
+    if entries.get(incompatible):
+        value = ctx.matval(node, incompatible, domain)
+        if value.depends or float(value.text.removeprefix("Real ")) != 0.:
+            setting = "sound damping" if timed else "viscous acoustic diffusivity"
+            raise SifError(f"{material.label}: clear {setting} for this study type.")
+    if entries.get(applicable):
+        value = ctx.matval(node, applicable, domain)
+        if timed:
+            diffusivity = float(value.text.removeprefix("Real ")) if not value.depends else -1.
+            if diffusivity < 0:
+                raise SifError("Viscous acoustic diffusivity must be a nonnegative constant.")
+            if diffusivity > 0 and any(
+                    boundary.enabled and boundary.kind in ACOUSTIC_INVISCID_BOUNDARIES
+                    for boundary in node.parent.children):
+                raise SifError("Use pressure, hard or soft boundaries with viscous acoustic diffusivity.")
+        values["Sound Damping"] = value
     return values
 
 

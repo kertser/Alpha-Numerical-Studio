@@ -18,7 +18,7 @@ from studio.core.geometry import MESH_NEUTRAL_SELECTIONS, SHELL_PLANAR_SURFACES,
 from studio.core.meshing import structured_contact_mesh
 from studio.core.model import node_type
 from studio.core.physics import (
-    ACOUSTIC_FREQUENCY_ONLY, maxwell_materials, plastic_materials, tds_consumed_by_conversion, tds_conversions,
+    ACOUSTIC_FREQUENCY_ONLY, ACOUSTIC_INVISCID_BOUNDARIES, maxwell_materials, plastic_materials, tds_consumed_by_conversion, tds_conversions,
 )
 
 from . import definitions, domain, modeling, formulations
@@ -68,7 +68,8 @@ TIME_TABLE_FIELDS = {
 }
 # These additional native properties may be captured in the project snapshot.
 # They do not extend the active solver route or its required inputs.
-SUPPLEMENTARY = ("E", "nu", "alpha", "eps", "epsr", "mur", "mu", "c", "sound_damping")
+ACOUSTIC_MATERIAL_FIELDS = ("c", "sound_damping", "sound_diffusivity")
+SUPPLEMENTARY = ("E", "nu", "alpha", "eps", "epsr", "mur", "mu", *ACOUSTIC_MATERIAL_FIELDS)
 COUPLINGS = ("mp.ech", "mp.jh", "mp.ih", "mp.te", "mp.nitf")
 INDUCTION_INTERFACES = frozenset(("mf", "ht"))
 PROPS = {"cd.er": (), "mp.ech": (), "mp.nitf": (), "mp.te": ("Tref",), "spf.inlet": ("U0",), "spf.outlet": ("p0",), "solid.fixed": (), "solid.bload": ("Fx", "Fy", "Fz"),
@@ -2712,7 +2713,7 @@ def evaluate(model):
                 require(-1 < val < .5, "range", field=k)
             elif k == "eps":
                 require(0 <= val <= 1 and (kind != "ht.enclosure" or val > 0), "range", field=k)
-            elif kind == "material" and k in ("sigma", "sound_damping"):
+            elif kind == "material" and k in ("sigma", "sound_damping", "sound_diffusivity"):
                 require(val >= 0, "range", field=k)
             elif (kind == "optics.regsrc" and k in REGION_FIELDS) or (kind == "optics.detector" and k in DETECTOR_AXIS):
                 pass  # signed Cartesian components
@@ -2783,7 +2784,7 @@ def bind_constants(model, facts):
     # coefficient from a first-order term before resolving units.
     for n in model.component.walk():
         if n.kind == "material" and model.component.child("physics.acpr"):
-            for key in ("c", "sound_damping"):
+            for key in ACOUSTIC_MATERIAL_FIELDS:
                 if key in facts.get(n.tag, {}):
                     n.props["values"][key] = format(facts[n.tag][key]["si"], ".17g")
         if n.kind == "cd.es" and n.get("control") in ("current", "avg_current"):
@@ -3805,11 +3806,24 @@ def issues(state, model, refs=None):
         facts = evaluate(model)
         end = transient.meta["seconds"] * transient.meta["outputs"] if transient else None
         check_time_coverage(time_tables(acoustic, facts), end, "acoustic", issue)
-        if transient:
-            for material in comp.child("materials").children:
-                if material.enabled and facts.get(material.tag, {}).get("sound_damping", {}).get("si", 0) != 0:
-                    issue("Set sound damping to zero for the transient wave equation.",
-                          "acoustic-transient-lossless", node=material, field="sound_damping")
+        viscous = False
+        for material in comp.child("materials").children:
+            if not material.enabled:
+                continue
+            values = facts.get(material.tag, {})
+            if transient and values.get("sound_damping", {}).get("si", 0) != 0:
+                issue("Set harmonic sound damping to zero for the transient wave equation.",
+                      "acoustic-transient-lossless", node=material, field="sound_damping")
+            if values.get("sound_diffusivity", {}).get("si", 0) > 0:
+                viscous = True
+                if harmonic:
+                    issue("Set viscous acoustic diffusivity to zero for the Helmholtz equation.",
+                          "acoustic-viscous-time-study", node=material, field="sound_diffusivity")
+        if transient and viscous:
+            for boundary in excited:
+                if boundary.kind in ACOUSTIC_INVISCID_BOUNDARIES:
+                    issue("Use pressure, hard or soft boundaries with viscous acoustic diffusivity.",
+                          "acoustic-viscous-boundary", node=boundary)
         sources = [n for n in excited if n.kind == "acpr.src"]
         surfaces = [n for n in excited if n.selection.level == "boundary"]
         if comp.get("sdim") == "2Daxi":
@@ -4342,7 +4356,7 @@ def physics_catalogue(available=tuple(k for k in INTERFACES if k != "cir"), *, a
                                 "Stationary planar flow with Elmer or OpenFOAM. Standalone planar transient flow uses OpenFOAM Foundation." if kind == "spf" and planar else
                                 "Incompressible 3D flow on single-domain tetrahedral CAD meshes. Foundation 13 and 14 support laminar flow. Use Foundation 14 for 3D RANS." if kind == "spf" else
                                 "One homogeneous 3D domain. Surface, region or ray table sources, spectral bands, thin films, detectors and static exposure." if kind=="optics" else "Series loop with one stranded coil or a massive conductor under DC voltage. Sources use zero phase in frequency studies. Add Magnetic Fields first, then Electrical Circuit before assigning the coil." if kind == "cir" else "Plane strain or plane stress. Time-dependent response uses fixed supports and in-plane traction or pressure." if planar and kind == "solid"
-                                else "Harmonic Helmholtz waves and transient propagation in lossless Cartesian fluids." if kind == "acpr"
+                                else "Harmonic Helmholtz waves and transient propagation in Cartesian fluids." if kind == "acpr"
                                 else route.restriction if route else entry.description), admitted=kind in available,
                    status="Experimental" if (route or kind in ("cir", "optics")) and kind in available else "Available" if kind in available else "Incompatible" if kind in INTERFACES else "Legacy / migration required")
     for key in COUPLINGS:
@@ -4602,7 +4616,7 @@ def inspect(state, model, db, revision):
         acoustic.update(formulation="Transient pressure waves · WaveSolver", study="time",
             fields=["transient_acoustic_pressure"], initial="Zero pressure and zero pressure rate",
             boundaries=[feature for feature in acoustic["boundaries"] if feature not in ACOUSTIC_FREQUENCY_ONLY],
-            restriction="Lossless Cartesian fluids. Use pressure, normal acceleration, hard or soft walls and plane wave radiation.")
+            restriction="Cartesian fluids. Viscous diffusivity uses pressure, hard or soft walls. Lossless fluids also support normal acceleration and plane wave radiation.")
         for entry in view["physics"]:
             if entry["kind"] == "acpr":
                 entry["features"] = [feature for feature in entry["features"]
@@ -4716,7 +4730,7 @@ def inspect(state, model, db, revision):
             if axial and n.kind == "mf.mi" else
             "The transient wave equation starts with zero pressure and pressure rate."
             if timed and n.kind == "acpr.init" else
-            "The transient wave equation uses the density and sound speed of each lossless fluid."
+            "The transient wave equation uses density, sound speed and optional viscous acoustic diffusivity."
             if timed and n.kind == "acpr.pam" else
             "Explicitly assign all edges. No-slip walls use Reichardt wall functions and require the wall distance."
             if turbulent(comp) and n.kind == "spf.wall" else
@@ -4857,7 +4871,7 @@ def inspect(state, model, db, revision):
                             variants=[v for v in item["variants"] if v["key"] in effective])
         if item["kind"] == "material" and interfaces:
             item["fields"] = [p for p in item["fields"] if ("spf" in interfaces or p["key"] != "mu")
-                              and ("acpr" in interfaces or p["key"] not in ("c", "sound_damping"))]
+                              and ("acpr" in interfaces or p["key"] not in ACOUSTIC_MATERIAL_FIELDS)]
     facts = evaluate(model)
     exterior = [e["number"] for e in scope["entities"]["boundary"] if len(e["up"]) == 1]
     rows = []

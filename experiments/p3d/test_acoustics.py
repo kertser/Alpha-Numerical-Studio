@@ -770,3 +770,83 @@ def test_transient_transmission_through_a_fluid_interface(tmp_path):
                 expected = np.where(x <= junction, incident+reflected, transmitted)
                 actual = sol.arrays(index)["acoustic pressure"]
                 np.testing.assert_allclose(actual, expected, atol=.045, rtol=0.)
+
+
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_viscous_acoustic_diffusivity_damps_transient_response(tmp_path, dimension):
+    from studio.engineering.fields import solution_archive
+
+    length, speed, amplitude, diffusivity = .16, 343.2, 2.5, 7.5
+    omega = 2*np.pi*1000
+    stop = .00128
+    times = np.linspace(0., stop, 64)
+    drive = amplitude*(1-np.cos(omega*times))
+
+    with Service.blank(tmp_path/"viscous-duct") as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        if dimension == "2D":
+            a.insert("rectangle", w=f"{length}[m]", h="20[mm]")
+        else:
+            a.insert("block", w=f"{length}[m]", d="20[mm]", h="20[mm]")
+        a.prepare()
+        a.interface("acpr")
+        a.interface("time")
+        material = a.assign("material", [1], c=f"{speed}[m/s]", rho="1.204[kg/m^3]",
+                            sound_diffusivity=f"{diffusivity}[m^2/s]")
+        inlet, outlet = [next(face["number"] for face in a.shape["entities"]["boundary"]
+                              if np.allclose(face["bounds"][::3], x, atol=1e-9)) for x in (0., length)]
+        a.edit("define", kind="func.interp", name="pressureDrive", argument="time", argument_unit="s", output_unit="Pa",
+               table=[dict(x=f"{t:.12g}[s]", y=f"{p:.12g}[Pa]") for t, p in zip(times, drive, strict=True)])
+        a.assign("acpr.pressure", [inlet], p0="pressureDrive(t)")
+        if dimension == "2D":
+            radiation = a.assign("acpr.pwr", [outlet])
+            assert any(item["code"] == "acoustic-viscous-boundary" for item in a.science()["issue_refs"].values())
+            a.edit("remove-input", node=radiation)
+        a.assign("acpr.soft", [outlet])
+        a.size("6[mm]" if dimension == "2D" else "8[mm]")
+        info = a.science()
+        a.edit("configure-time", study=info["study"], interval="0.08[ms]", outputs=16, substeps=10, bdf="2")
+        assert not a.science()["diagnostics"], a.science()["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=info["component"])["run"]
+        phases = (diffusivity, 0.) if dimension == "2D" else (diffusivity,)
+        final_peak = []
+        for delta in phases:
+            if delta == 0:
+                a.assign("material", [1], node=material, c=f"{speed}[m/s]", rho="1.204[kg/m^3]",
+                         sound_diffusivity="0[m^2/s]")
+                assert a.science()["mesh"] == mesh
+            job = run_job(a, "compute", study=info["study"], mesh=mesh)
+            result = job["result"]
+            if delta > 0:
+                assert result["acoustic_diffusivity"] == [dict(domain=1, diffusivity_m2_s=delta)]
+            else:
+                assert "acoustic_diffusivity" not in result
+            source = result["source"]
+            address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+            with solution_archive(service.artifact(address), source) as sol:
+                x = sol.topo.nodes[:, 0]*sol.scale
+                modes = np.arange(1, 401)
+                wave = np.pi*modes/length
+                stiffness = (wave*speed)**2
+                damping = delta*wave**2
+                # The boundary lift (1 - x/L) f(t) leaves homogeneous ends.
+                # Projecting its second time derivative gives the modal driving term.
+                response = -2*amplitude*omega**2/(np.pi*modes)/(stiffness-omega**2+1j*damping*omega)
+                separation = np.sqrt((damping**2-4*stiffness).astype(complex))
+                r1, r2 = (-damping+separation)/2, (-damping-separation)/2
+                a1 = (omega*response.imag+r2*response.real)/separation
+                a2 = -response.real-a1
+                shape = np.sin(wave[:, None]*x)
+                errors = []
+                for i, frame in enumerate(sol.frames):
+                    t = frame.value
+                    modes_at_time = (response*np.exp(1j*omega*t)+a1*np.exp(r1*t)+a2*np.exp(r2*t)).real
+                    expected = amplitude*(1-np.cos(omega*t))*(1-x/length) + modes_at_time @ shape
+                    observed = sol.arrays(i)["acoustic pressure"]
+                    errors.append(np.max(np.abs(observed-expected)))
+                final_peak.append(float(np.max(np.abs(observed))))
+                print("Viscous wave", dimension, delta, job["run"], max(errors), final_peak[-1], flush=True)
+                assert max(errors) < .035
+        if dimension == "2D":
+            assert final_peak[0] < .75*final_peak[1]
