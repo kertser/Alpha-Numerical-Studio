@@ -1702,6 +1702,7 @@ class CadAssemblyPair(Record):
     key: str
     source: list[int]
     destination: list[int]
+    initial_clearance_m: float | None = Field(default=None, gt=0)
 
 
 class CadBuild(CadSource):

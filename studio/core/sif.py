@@ -968,6 +968,10 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                      and ctx.sdim in (2, 3) and not ctx.axi and step.kind == "study.stationary"
                      and not ctx.active[0].get("nlgeom") else None)
     for tag, src, dst in active_pairs(model, geo):
+        pair = model.by_tag(tag)
+        clearance = geo.pair_clearance_m.get(pair.meta.get("pair_key") if pair is not None else tag)
+        if clearance and not solid_contact:
+            raise SifError("An assembly pair with initial clearance requires stationary linear Solid Mechanics")
         if solid_contact:
             for side, faces in (("source", src), ("destination", dst)):
                 for b in faces:
@@ -978,14 +982,14 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                               ("Plane Projector" if ctx.sdim == 3 else "Flat Projector"): True,
                               "Galerkin Projector": True})
             pair_names.append((tag, src, dst))
-            mechanical_contacts.append(dict(pair=tag, source=src, destination=dst))
+            mechanical_contacts.append(dict(pair=tag, source=src, destination=dst, **(
+                {"initial_clearance_m": clearance} if clearance else {})))
             continue
         users = [ph for ph in ctx.active if physics_def(ph.kind).id in MORTAR_PHYSICS
                  and set(src) & phys_bnds[ph.tag] and set(dst) & phys_bnds[ph.tag]]
         if not users:
             continue
         mortar |= {ph.tag for ph in users}
-        pair = model.by_tag(tag)
         resistance, electric_resistance = 0., 0.
         if pair and any(ph.kind == "physics.ht" for ph in users):
             resistance = float(units.evaluate(pair.get("rth", "0"), ctx.params))

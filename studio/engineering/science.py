@@ -637,8 +637,9 @@ def supported(model, *, allow_import=False):
     return geom
 
 
-def qualified_assembly_pair(pair, groups, dimension, scale):
-    """Verify one complete coincident rectangular face or straight edge."""
+def qualified_assembly_pair(pair, groups, dimension, scale, clearance_m=0.):
+    """Verify one complete facing rectangular boundary or coincident straight edge."""
+    from studio.core.geometry import facing_cartesian_boundaries
     domains = groups["domain"]
     key, source, destination = pair
     require(len(source) == len(destination) == 1 and source != destination, "assembly-contact-geometry")
@@ -648,22 +649,22 @@ def qualified_assembly_pair(pair, groups, dimension, scale):
     span = max(d["bounds"][i+3] - d["bounds"][i] for d in domains for i in range(dimension))
     tolerance = span * 1e-6
     lengths = [a[i+3] - a[i] for i in range(dimension)]
-    normal_axes = [axis for axis, length in enumerate(lengths) if length <= tolerance]
-    require(len(normal_axes) == 1 and all(abs(x-y) <= tolerance for x, y in zip(a, b)), "assembly-contact-geometry")
-    fixed, = normal_axes
+    d1, d2 = (domains[face["up"][0]-1]["bounds"] for face in (first, second))
+    match = facing_cartesian_boundaries(a, b, d1, d2, dimension, tolerance)
+    require(match is not None and (not clearance_m or dimension == 3 and len(domains) == 2), "assembly-contact-geometry")
+    fixed, gap = match
+    require(abs(gap*scale-clearance_m) <= tolerance*scale, "assembly-contact-geometry")
     tangential = [length for axis, length in enumerate(lengths) if axis != fixed]
     require(min(tangential) > 100*tolerance, "assembly-contact-geometry")
     measure = math.prod(length*scale for length in tangential)
     require(all(math.isclose(face["measure"], measure, rel_tol=4*tolerance/min(tangential)) for face in (first, second)),
             "assembly-contact-geometry")
-    d1, d2 = (domains[face["up"][0]-1]["bounds"] for face in (first, second))
-    require(min(abs(d1[fixed+3]-a[fixed])+abs(d2[fixed]-a[fixed]),
-                abs(d2[fixed+3]-a[fixed])+abs(d1[fixed]-a[fixed])) <= 4*tolerance, "assembly-contact-geometry")
     return [key, list(source), list(destination)]
 
 
-def qualified_assembly_pairs(pairs, groups, dimension, scale):
-    qualified = [qualified_assembly_pair(pair, groups, dimension, scale) for pair in pairs]
+def qualified_assembly_pairs(pairs, groups, dimension, scale, clearances=None):
+    qualified = [qualified_assembly_pair(pair, groups, dimension, scale, (clearances or {}).get(pair[0], 0.))
+                 for pair in pairs]
     faces = [face for _, source, destination in qualified for face in source + destination]
     require(qualified and len(faces) == len(set(faces)), "assembly-contact-geometry")
     return qualified
@@ -867,6 +868,7 @@ def prepare(state, model, scene):
     # Changed sets must be bound deliberately, even if the displayed ordinals remain.
     previous = state.get("science")
     assembly = is_assembly(model)
+    clearances = {}
     if assembly or (previous and previous.get("assembly")):
         from types import SimpleNamespace
         from studio.core.geometry import sync_pairs
@@ -874,7 +876,8 @@ def prepare(state, model, scene):
         pairs = []
         if assembly:
             candidates = [(p["key"], p["source"], p["destination"]) for p in scene.get("pairs", [])]
-            pairs = qualified_assembly_pairs(candidates, groups, scene["dimension"], scene["scale"])
+            clearances = {p["key"]: p["initial_clearance_m"] for p in scene.get("pairs", []) if p.get("initial_clearance_m")}
+            pairs = qualified_assembly_pairs(candidates, groups, scene["dimension"], scene["scale"], clearances)
         sync_pairs(model, SimpleNamespace(pairs=pairs))
     topology = digest(groups)
     named = {}
@@ -966,6 +969,8 @@ def prepare(state, model, scene):
                             entities=groups, inventory=topology, named=named, kernel=scene["kernel"])
     if assembly:
         state["science"]["assembly"] = pairs
+        if clearances:
+            state["science"]["mechanical_clearance_m"] = clearances
     return model.component
 
 
@@ -3014,6 +3019,10 @@ def issues(state, model, refs=None):
         sdim = comp.get("sdim")
         mechanical_assembly = (kinds == {"physics.solid"} and stationary and sdim in ("2D", "3D")
                                and not solid.get("nlgeom") and len(scope["entities"]["domain"]) == 2)
+        if not mechanical_assembly and scope.get("mechanical_clearance_m"):
+            issue("Use stationary linear Solid Mechanics for a pair with an initial clearance.",
+                  "mechanical-clearance-study", node=study)
+            return problems
         if not (heat_assembly or electrical_assembly or joule_assembly or mechanical_assembly):
             issue("Use heat conduction, stationary electric currents, Joule heating or stationary elasticity for a paired assembly.",
                   "unsupported-assembly", node=study)

@@ -1175,6 +1175,19 @@
             "title": "Destination",
             "type": "array"
           },
+          "initial_clearance_m": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Initial Clearance M"
+          },
           "key": {
             "title": "Key",
             "type": "string"

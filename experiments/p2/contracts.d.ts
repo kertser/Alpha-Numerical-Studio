@@ -1722,6 +1722,7 @@ export type Level6 = "object" | "domain" | "boundary" | "edge" | "point";
 export type Numbers2 = number[];
 export type Packet = string;
 export type Destination1 = number[];
+export type InitialClearanceM = number | null;
 export type Key22 = string;
 export type Source1 = number[];
 export type Pairs = CadAssemblyPair[];
@@ -3483,6 +3484,7 @@ export interface CadGroup {
 }
 export interface CadAssemblyPair {
   destination: Destination1;
+  initial_clearance_m?: InitialClearanceM;
   key: Key22;
   source: Source1;
 }

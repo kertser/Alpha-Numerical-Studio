@@ -40,6 +40,12 @@ def report(sol, model, pair):
     weights = native["weight"]
     groups = [group for face in pair["source"] for group in sol.topo.bnd[face]]
     xyz = sol.topo.nodes*sol.scale
+    if clearance := pair.get("initial_clearance_m"):
+        require(sol.sdim == 3, "structural-contact-evidence")
+        axis = int(np.argmin(np.ptp(xyz[source], axis=0)))
+        reference = xyz[source, axis].mean()-xyz[destination, axis].mean()
+        require(np.ptp(xyz[destination, axis]) <= gap_tolerance(sol)
+                and np.isclose(abs(reference), clearance, rtol=1e-7, atol=1e-12), "structural-contact-evidence")
     if sol.sdim == 3:
         require(len(groups) == 1 and groups[0][0] == 3, "structural-contact-evidence")
         points = xyz[groups[0][1]]
@@ -81,8 +87,8 @@ def edge_profile(result, blob, tag):
     with solution_archive(blob, field) as sol:
         pairs = sol.meta.get("mechanical_contacts", ())
         native_pair = next((row for row in pairs if row["pair"] == tag), None)
-        require(native_pair is not None and all(native_pair[side] == contact[side]
-                                                for side in ("source", "destination")),
+        require(native_pair is not None and all(native_pair.get(side) == contact.get(side)
+                                                for side in ("source", "destination", "initial_clearance_m")),
                 "structural-contact-evidence")
         arrays, native, mask, _ = contact_arrays(sol, native_pair)
         residual = arrays.get("displacement contact load")

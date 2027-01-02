@@ -332,6 +332,9 @@ register(NodeType("geom.finalize", "Form Union/Assembly", "fin", "form_union", l
                                "touching objects with identity pairs"),
                       Prop("pairs", "Create pairs", "bool", True, section="Finalize",
                            visible=lambda p: p.get("action") == "none"),
+                      Prop("max_contact_gap", "Search clearance:", default="0", unit="LEN", section="Mechanical contact",
+                           visible=lambda p: p.get("action") == "none",
+                           tip="Maximum initial gap between two facing Cartesian block faces. Use zero for touching faces."),
                       Prop("tol", "Repair tolerance (relative):", default="1e-6", section="Finalize")]))
 
 
@@ -355,6 +358,7 @@ class GeometryResult:
     named: dict = field(default_factory=dict)         # selection tag -> (level, [numbers])
     object_domains: dict = field(default_factory=dict)  # geometry object name -> its domains (after the union)
     pairs: list = field(default_factory=list)          # assembly contacts: (object a|object b, [a's], [b's] boundaries)
+    pair_clearance_m: dict[str, float] = field(default_factory=dict)
     messages: list = field(default_factory=list)
     built_upto: str = ""
     revolved_boundary_measure: dict = field(default_factory=dict)
@@ -511,6 +515,26 @@ def _chain(segs):
 
 def _floats(s: str) -> list[float]:
     return [float(x) for x in re.split(r"[\s,;]+", str(s).strip()) if x]
+
+
+def facing_cartesian_boundaries(a, b, first_body, second_body, dimension, tolerance):
+    """Normal axis and unsigned separation of two full facing Cartesian bounds."""
+    first_axes = [i for i in range(dimension) if a[i+3]-a[i] <= tolerance]
+    second_axes = [i for i in range(dimension) if b[i+3]-b[i] <= tolerance]
+    if len(first_axes) != 1 or first_axes != second_axes:
+        return None
+    axis, = first_axes
+    if any(abs(a[i+side]-b[i+side]) > tolerance for i in range(dimension) if i != axis for side in (0, 3)):
+        return None
+    first, second = (a[axis]+a[axis+3])/2, (b[axis]+b[axis+3])/2
+    left = abs(first_body[axis+3]-first) + abs(second_body[axis]-second)
+    right = abs(second_body[axis+3]-second) + abs(first_body[axis]-first)
+    if min(left, right) > 4*tolerance:
+        return None
+    separation = second-first if left < right else first-second
+    if separation < -tolerance:
+        return None
+    return axis, max(0., separation)
 
 
 class GeometryBuilder:
@@ -671,7 +695,11 @@ class GeometryBuilder:
                 res.named[f"{nm}:domain"] = ("domain", doms)
                 res.named[f"{nm}:boundary"] = ("boundary", res.boundaries_of_domains(doms))
         if getattr(self, "_assembly", False):
-            res.pairs = self._contacts(res)
+            clearance = self.L(fin_node, "max_contact_gap")
+            if clearance:
+                self._clearance_contact(res, clearance)
+            else:
+                res.pairs = self._contacts(res)
         res.built_upto = built_upto
         for s in self.selections:
             level = s.get("level", "boundary")
@@ -1676,6 +1704,34 @@ class GeometryBuilder:
                 index["point"] = index["boundary"]
         res.objects = object_names
         return res
+
+    def _clearance_contact(self, res: GeometryResult, clearance: float) -> None:
+        names = list(res.object_domains)
+        if clearance < 0 or self.sdim != 3 or len(names) != 2 or any(
+                self.model.by_tag(name).kind != "geom.block" for name in names):
+            raise GeometryError("Search clearance requires two Cartesian blocks in a 3D assembly")
+        first, second = names
+        bodies = [res.object_domains[name] for name in names]
+        if any(len(body) != 1 for body in bodies):
+            raise GeometryError("Each contact block must have one solid domain")
+        domain = res.bbox_of["domain"]
+        boundary = res.bbox_of["boundary"]
+        adjacent = [res.boundaries_of_domains(body) for body in bodies]
+        d1, d2 = (domain[body[0]] for body in bodies)
+        tolerance = max(box[i+3]-box[i] for box in (d1, d2) for i in range(3))*1e-6
+        matches = []
+        for a in adjacent[0]:
+            for b in adjacent[1]:
+                match = facing_cartesian_boundaries(boundary[a], boundary[b], d1, d2, 3, tolerance)
+                if match and match[1] <= clearance+tolerance:
+                    matches.append((a, b, match[1]))
+        if len(matches) != 1:
+            raise GeometryError("No unique pair of facing block surfaces lies within the search clearance")
+        a, b, gap = matches[0]
+        key = f"{first}|{second}"
+        res.pairs = [(key, [a], [b])]
+        if gap > tolerance:
+            res.pair_clearance_m[key] = gap*res.scale
 
     def _contacts(self, res: GeometryResult) -> list:
         """Where objects of an assembly touch: per pair of objects, the coinciding boundaries of each (a boundary

@@ -213,6 +213,7 @@ export function explain(e: unknown) {
     return 'The selected plane or level does not intersect the displayed domain. Choose another value.'
   if (p?.error === 'assembly-contact-geometry')
     return 'Use solids meeting at complete rectangular faces or straight edges.'
+  if (p?.error === 'nonnegative-clearance') return 'Enter zero or a positive search clearance.'
   if (p?.error === 'invalid-thermal-resistance')
     return 'Enter a nonnegative thermal resistance in m²·K/W.'
   if (p?.error === 'invalid-electrical-resistance')

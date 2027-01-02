@@ -2428,11 +2428,17 @@ On the bundled Elmer, an open cylinder of radius 250 mm and thickness 2.5 mm und
 
 ### Frictionless spatial contact between two blocks
 
-The spatial assembly route accepts two independently restrained Cartesian solid blocks and one complete, coincident rectangular contact pair. Native mapped linear bricks preserve separate node sets on both sides. The stationary small-strain solver uses Elmer's plane mortar projection with one process. Preflight checks each body's independent restraints and leaves the contact-normal displacement free around the face perimeter. Friction, initial clearance, trimmed or curved contact faces and large sliding remain open.
+The spatial assembly route accepts two independently restrained Cartesian solid blocks and one complete, coincident rectangular contact pair. Native mapped linear bricks preserve separate node sets on both sides. The stationary small-strain solver uses Elmer's plane mortar projection with one process. Preflight checks each body's independent restraints and leaves the contact-normal displacement free around the face perimeter. Friction, trimmed or curved contact faces and large sliding remain open.
 
 The bundled Elmer gives 0.48 N and 4.8 kPa on the 100 mm² face for 100 µm closure. The two remote restraints carry 0.48 N in opposite directions. Both the 192-cell control and the 1536-cell refinement agree within 10⁻⁸ N. Reversing the drive on the original mesh opens a 100 µm gap and gives zero contact load. The native run records are `37cab8b12b0e4c01953db13f83654251`, `3c3948260ebc49d49a53f81ee23933b2` and `4e33fe988b864d16a04a15b81983b2a9`.
 
 Results loads the original source quadrilaterals and nodal data from a verified archive. It displays pressure or gap over two physical axes and exports area weights in m², coordinates, active-set values and the original array hashes. Chromium at 825 px reopened both states and reconstructed the total force and area from the exported rows. [Numerical contact controls](test_structural_contact.py) · [Contact pressure](design-review/p3d-spatial-mortar-engaged.png) · [Open gap](design-review/p3d-spatial-mortar-open.png)
+
+### Initial clearance between spatial contact faces
+
+For two Cartesian blocks, Form Assembly can search up to a specified clearance for one complete facing rectangular pair. The authored block positions define the clearance. Workbench verifies the faces, rejects use of a gapped pair outside stationary small-strain Solid Mechanics and checks the initial separation directly on the original native boundary nodes. The existing Elmer mortar solver uses both independent brick meshes. Results and CSV retain the initial clearance and the final gap, pressure and force. The default assembly preserves the previous matching behavior and saved mesh identities.
+
+With initial clearance 50 µm, a 25 µm approach leaves 25 µm of open gap and zero compressive load. A 100 µm approach of the same model on the same mesh closes the interface and gives 0.24 N and 2.4 kPa over 100 mm². The native reactions are +0.24 N and −0.24 N. Chromium at 825 px read the Form Assembly setting and reopened both native results. Local replay retains `7d72e085de19439eb2f54b7acf3f6016` and `d37cf8ffe73242149e34b13254711ea9`. [Numerical controls](test_structural_contact.py) · [Assembly](design-review/p3d-initial-gap-editor.png) · [Open](design-review/p3d-initial-gap-open.png) · [Engaged](design-review/p3d-initial-gap-engaged.png)
 
 ### Stationary spatial resistive contact with Joule heating
 

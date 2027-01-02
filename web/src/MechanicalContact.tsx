@@ -13,6 +13,7 @@ export type MechanicalContactReport = {
   source: number[]
   destination: number[]
   status: 'open' | 'touching' | 'engaged'
+  initial_clearance_m?: number
   minimum_gap_m: number
   maximum_gap_m: number
   mean_pressure_Pa: number
@@ -32,11 +33,13 @@ export function MechanicalContact({ report, source, client }: { report: Mechanic
     const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'pair', 'source_' + kind + 's',
       'destination_' + kind + 's', 'state', 'minimum_gap_m', 'maximum_gap_m', spatial ? 'area_m2' : 'length_m',
       spatial ? 'compressive_force_N' : 'compressive_force_N_per_m',
-      'mean_pressure_Pa', 'active_nodes', 'nodes', ...fields.map(name => name + '_sha256')]
+      'mean_pressure_Pa', 'active_nodes', 'nodes', ...fields.map(name => name + '_sha256'),
+      ...(report.initial_clearance_m === undefined ? [] : ['initial_clearance_m'])]
     const row = [source.run, source.revision, source.artifact, source.mesh_hash, report.pair,
       report.source.join(' '), report.destination.join(' '), report.status, report.minimum_gap_m,
       report.maximum_gap_m, measure, force, report.mean_pressure_Pa,
-      report.active_nodes, report.nodes, ...fields.map(name => report.inputs[name])]
+      report.active_nodes, report.nodes, ...fields.map(name => report.inputs[name]),
+      ...(report.initial_clearance_m === undefined ? [] : [report.initial_clearance_m])]
     const csv = [columns, row].map(values => values.map(csvCell).join(',')).join('\r\n')
     download(new Blob([csv], { type: 'text/csv' }), source.run + '-' + report.pair + '-mechanical-contact.csv')
   }
@@ -44,6 +47,8 @@ export function MechanicalContact({ report, source, client }: { report: Mechanic
     <PropertyFacts rows={[
       ['Pair', report.label + ' · ' + kind + 's ' + report.source.join(', ') + ' ↔ ' + report.destination.join(', ')],
       ['State', report.status.charAt(0).toUpperCase() + report.status.slice(1)],
+      ...(report.initial_clearance_m === undefined ? [] :
+        [['Initial clearance', describe(report.initial_clearance_m) + ' m'] as [string, string]]),
       ['Gap range', describe(report.minimum_gap_m) + ' … ' + describe(report.maximum_gap_m) + ' m'],
       ['Compressive force', describe(force) + (spatial ? ' N' : ' N/m')],
       ['Mean pressure over the source ' + kind, describe(report.mean_pressure_Pa) + ' Pa'],

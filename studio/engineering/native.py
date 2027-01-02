@@ -205,7 +205,9 @@ def build(root, model, state, intent, *, remesh=False, fds=()):
                   for level in scope["entities"]}
         require(digest(groups) == intent["topology"], "stale-topology")
         if pairs := science.assembly_pairs(scope):
-            require(science.qualified_assembly_pairs(geo.pairs, groups, geo.sdim, geo.scale) == pairs, "stale-topology")
+            require(geo.pair_clearance_m == scope.get("mechanical_clearance_m", {}) and
+                    science.qualified_assembly_pairs(geo.pairs, groups, geo.sdim, geo.scale, geo.pair_clearance_m) == pairs,
+                    "stale-topology")
     require(mesh.order == (1 if science.linear_mesh(model.component) else 2), "element-order")
     validate(mesh)
     monitored_nodes = set()

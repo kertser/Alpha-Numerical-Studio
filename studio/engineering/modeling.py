@@ -34,7 +34,10 @@ def children(parent):
 
 def visible(model, n):
     if n.kind == "geom.finalize":
-        return {"action": n.type.prop("action")}
+        props = {"action": n.type.prop("action")}
+        if n.get("action") == "none" and model.component_of(n).get("sdim") == "3D":
+            props["max_contact_gap"] = n.type.prop("max_contact_gap")
+        return props
     if n.kind == "pair.identity":
         component = model.component_of(n)
         heat = component and component.child("physics.ht")
@@ -192,6 +195,8 @@ def evaluate_draft(model, ids, cmd):
                 n.props[key] = text
                 if prop.unit == "LEN":
                     value, unit = builder.L(n, key), builder.unit
+                    if key == "max_contact_gap":
+                        require(value >= 0, "nonnegative-clearance", field=key)
                 elif prop.unit == "deg":
                     value, unit = builder.A(n, key), "rad"
                 elif n.kind == "pair.identity":
@@ -220,6 +225,9 @@ def validate(model, db):
     values, dims = parameters(model)
     require(len(list(model.root.walk())) <= 160 and len(model.components()) <= 8, "model-limit")
     for n in model.root.walk():
+        if n.kind == "geom.finalize" and n.get("action") == "none" and n.get("max_contact_gap", "0") != "0":
+            gap = expression(n.get("max_contact_gap"), values, dims, "max_contact_gap", "LEN")
+            require(gap >= 0, "nonnegative-clearance", field="max_contact_gap")
         if n.kind == "pair.identity":
             for key in PAIR_PROPERTIES:
                 prop = n.type.prop(key)
@@ -317,8 +325,15 @@ def prefix(model, ids, parent, stop, *, mesh_geometry=False):
         seq = [n for n in seq if n.kind not in geometry.MESH_NEUTRAL_SELECTIONS]
     geom = model.component_of(parent).child("geometry")
     rows = construction_rows(model, [geom, *(f for n in seq for f in n.walk())])
-    return digest([ids[parent.tag], geom.props, rows,
-                   [[ids[f.tag], f.kind, f.enabled, f.props] for n in seq for f in n.walk()]])
+    inputs = []
+    for node in seq:
+        for feature in node.walk():
+            props = feature.props
+            if feature.kind == "geom.finalize" and props.get("max_contact_gap", "0") == "0":
+                # Preserve the prepared geometry and mesh keys of existing assemblies.
+                props = {key: value for key, value in props.items() if key != "max_contact_gap"}
+            inputs.append([ids[feature.tag], feature.kind, feature.enabled, props])
+    return digest([ids[parent.tag], geom.props, rows, inputs])
 
 
 def bind(state, model, node, change, lookup):

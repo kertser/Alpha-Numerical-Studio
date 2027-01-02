@@ -3526,7 +3526,10 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         {node.kind === 'pair.identity' && <>
           <p>{lib?.fields.some(property => ['rth', 'electrical_resistance'].includes(property.key))
             ? 'An areal resistance allows temperature or electric potential to jump across the paired boundaries.'
-            : 'For stationary planar elasticity, paired edges can separate or transmit compression. Restrain each body and leave the contact normal free at both edges.'}</p>
+            : 'For stationary elasticity, paired boundaries can separate or transmit compression. Restrain each body and leave normal motion free at the joint.'}</p>
+          {!!boundaryPair && boundaryPair.initial_clearance_m != null && <p>
+            Initial clearance {Number(boundaryPair.initial_clearance_m.toPrecision(7))} m
+          </p>}
           {live && boundaryPair && <div className="row wrap">
             <button type="button" onClick={() => set('boundary', boundaryPair.source)}>Show source side</button>
             <button type="button" onClick={() => set('boundary', boundaryPair.destination)}>Show destination side</button>

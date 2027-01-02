@@ -1244,6 +1244,25 @@ def record_spatial_structural_contact(rows):
                               "gap, pressure, area weights and active set with the total force in newtons.")
 
 
+def record_spatial_initial_contact_clearance(rows):
+    for key in ("node:pair.identity", "node:physics.solid", "node:results.derived", "register:G8"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "studio/core/geometry.py", "studio/engineering/modeling.py", "studio/engineering/native.py",
+            "web/src/CadStudio.tsx", "web/src/MechanicalContact.tsx"]))
+        row["scientific"] += " and experiments/p3d/test_structural_contact.py::test_spatial_initial_clearance"
+        row["interaction"] += (" and experiments/p3d/design-review/p3d-initial-gap-editor.png and "
+                               "experiments/p3d/design-review/p3d-initial-gap-open.png and "
+                               "experiments/p3d/design-review/p3d-initial-gap-engaged.png")
+        row["limitation"] = row["limitation"].replace("and opening from an initial gap remain open.",
+                                                      "and planar initial clearance remain open.")
+        row["limitation"] += (" A Form Assembly clearance search may select one fully facing pair on two 3D "
+                              "Cartesian blocks with a geometric gap. Serial linear mechanics verifies open and "
+                              "engaged states on the same bricks. Results reports the initial clearance from the "
+                              "verified reference mesh and the final native gap and pressure. Gapped pairs are "
+                              "limited to this mechanical formulation.")
+
+
 def record_contact_edge_profile(rows):
     for key in ("node:pair.identity", "node:physics.solid", "node:results.derived"):
         row = rows[key]
@@ -4215,6 +4234,7 @@ def inventory(main, extended, baseline):
     record_rigid_stop(ledger["rows"])
     record_structural_contact(ledger["rows"])
     record_spatial_structural_contact(ledger["rows"])
+    record_spatial_initial_contact_clearance(ledger["rows"])
     record_contact_edge_profile(ledger["rows"])
     record_seating_shoe(ledger["rows"])
     record_stationary_beam(ledger["rows"])

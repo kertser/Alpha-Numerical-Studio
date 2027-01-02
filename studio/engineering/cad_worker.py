@@ -287,7 +287,9 @@ def evaluate(state, cmd):
                     frames={ids[t]: [list(v) for v in w["frame"]] for t, w in gb.wp_objects.items()},
                     imports=gb.imports, mappings={}, kernel=gmsh.__version__)
         if geo.pairs:
-            info["pairs"] = [dict(key=key, source=src, destination=dst) for key, src, dst in geo.pairs]
+            info["pairs"] = [dict(key=key, source=src, destination=dst, **(
+                {"initial_clearance_m": geo.pair_clearance_m[key]} if key in geo.pair_clearance_m else {}))
+                for key, src, dst in geo.pairs]
         for name, group in state["selections"].items():
             level = group["level"]
             if not final or group["source"]["component"] != ids[comp.tag] or level not in entities:
