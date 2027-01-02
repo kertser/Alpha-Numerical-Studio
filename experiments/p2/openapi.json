@@ -8690,6 +8690,27 @@
             "ge": 2e-09,
             "le": 1000000.0,
             "title": "Relaxation S"
+          },
+          "wall_restitution": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "gt": 0,
+                "le": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Wall Restitution"
           }
         },
         "required": [

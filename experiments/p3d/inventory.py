@@ -2955,6 +2955,23 @@ def record_particle_motion(rows):
         row["interaction"] += " and experiments/p3d/design-review/particle-motion.png"
 
 
+def record_particle_wall_rebound(rows):
+    for key in ("node:results.particles", "node:results.derived", "node:particle.wall", "register:O6"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "studio/core/particles.py", "studio/engineering/fields.py", "studio/engineering/contracts.py",
+            "web/src/ParticleMotion.tsx", "web/src/ParticleResults.tsx"]))
+        row["scientific"] += " and tests/test_particles.py::test_inertial_specular_wall_rebound and archived OpenFOAM 13 run 8d4f1bf677694464b819ec8c2719fa10"
+        row["interaction"] += (" and experiments/p3d/design-review/p3d-particle-rebound-editor.png and "
+                               "experiments/p3d/design-review/p3d-particle-rebound-results.png")
+        row["limitation"] = row["limitation"].replace("No rebound, automatic buoyancy,", "Automatic buoyancy,")
+        row["limitation"] += (" Optional restitution on identified flat wall facets reflects only the normal "
+                              "component in one-way inertial tracking. The exact wall position, event time and "
+                              "incident and outgoing velocities are preserved with the archive and exported. "
+                              "Ambiguous edge and curved-facet impacts stop with a diagnostic. Wall-specific laws, "
+                              "moving walls, and particle interactions remain open.")
+
+
 def record_particle_replay(rows):
     for key in ("node:results.particles", "node:results.derived", "node:particle.outlet", "node:particle.wall", "register:O6"):
         row = rows[key]
@@ -4069,6 +4086,7 @@ def inventory(main, extended, baseline):
     record_directivity(ledger["rows"])
     record_particle_motion(ledger["rows"])
     record_particle_replay(ledger["rows"])
+    record_particle_wall_rebound(ledger["rows"])
     record_personal_indices(ledger["rows"])
     record_volume_phase(ledger["rows"])
     record_cold_plate(ledger["rows"])

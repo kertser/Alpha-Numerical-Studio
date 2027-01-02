@@ -161,6 +161,7 @@ export function explain(e: unknown) {
     return 'The curved mesh contains inverted or degenerate elements. Reduce the minimum size or refine the nearby curved boundaries.'
   if (p?.error === 'thermal-time-table' || p?.error === 'electrical-time-table' || p?.error === 'species-time-table' || p?.error === 'structural-time-table')
     return 'Choose a piecewise linear interpolation function from Definitions and use time in seconds as its argument.'
+  if (p?.error === 'particle-rebound-walls') return 'Specular rebound requires at least one exterior flow wall.'
   if (p?.error === 'negative-concentration') return 'Use nonnegative molar concentrations at every point of the time table.'
   if (p?.error === 'initial-temperature-source')
     return 'Choose a converged stationary temperature solution on this geometry, or use Initial Values.'

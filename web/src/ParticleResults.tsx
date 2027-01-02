@@ -20,6 +20,10 @@ type Track = {
   position_m: number[][]
   velocity_m_s?: number[][]
   pressure_integral_Pa_s?: number[]
+  wall_rebounds?: {
+    sample: number; boundary: number; time_s: number; position_m: number[]; normal: number[]
+    incident_m_s: number[]; reflected_m_s: number[]; restitution: number
+  }[]
 }
 type Distribution = {
   mean: number | null
@@ -171,6 +175,7 @@ export function ParticleResults({ data, run, path, preview, client, artifact, re
         <h4>Inertial particle · linear drag</h4>
         <p>τ = {number(inertia.relaxation_s)} s · Initial slip (m/s) {inertia.initial_slip_m_s.map(number).join(', ')}</p>
         {inertia.acceleration_m_s2 && <p>Acceleration (m/s²) {inertia.acceleration_m_s2.map(number).join(', ')}</p>}
+        {inertia.wall_restitution != null && <p>Specular wall rebound · normal restitution {number(inertia.wall_restitution)}</p>}
       </>}
       {stats && (
         <>
@@ -340,6 +345,19 @@ export function ParticleResults({ data, run, path, preview, client, artifact, re
           {path ? 'Hide trajectory' : 'Show trajectory in graphics'}
         </button>
       )}
+      {!!track.wall_rebounds?.length && <details>
+        <summary>Wall rebounds · {track.wall_rebounds.length}</summary>
+        <small>The velocity history shows the outgoing value at each impact. CSV includes both sides of the jump.</small>
+        <div className="engineering-actions">
+          {track.wall_rebounds.map(event => <button key={event.sample} type="button" onClick={() => inspect(event.sample)}>
+            Boundary {event.boundary} · {number(event.time_s)} s
+          </button>)}
+          <button type="button" onClick={() => csv('wall-rebounds',
+            'run,revision,artifact,particle,sample_index,boundary,time_s,x_m,y_m,z_m,nx,ny,nz,incident_vx_m_s,incident_vy_m_s,incident_vz_m_s,reflected_vx_m_s,reflected_vy_m_s,reflected_vz_m_s,restitution',
+            track.wall_rebounds!.map(event => [run, revision, artifact, particle+1, event.sample, event.boundary, event.time_s,
+              ...event.position_m, ...event.normal, ...event.incident_m_s, ...event.reflected_m_s, event.restitution]))}>Export wall rebounds (CSV)</button>
+        </div>
+      </details>}
       {controls && <PathComparison labels={[motionLabel(inertia),motionLabel(variant)]} plane={plane} project={project} original={track} reference={controls[particle]} sample={n} />}
       {values.length > 1 && track.time_s[values.length - 1] > track.time_s[0] && <>
         <label>Particle velocity

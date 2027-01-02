@@ -317,7 +317,7 @@ class MeshField:
         return {"volume": volume, "outflow": flux, "time": volume / flux,
                 "units": "m^2, m^2/s (per unit depth)" if self.dimension == 2 else "m^3, m^3/s"}
 
-    def hit(self, start, end):
+    def hit(self, start, end, *, resolve_wall=None):
         """First exterior FE face intersected by a segment, even if its endpoint is back inside."""
         start, end = np.asarray(start, float), np.asarray(end, float)
         d = end - start
@@ -333,8 +333,55 @@ class MeshField:
         ok = self.boundary_locator.IntersectWithLine(
             start, query_end, self.length * 1e-12, f, x, pc, sub, cid, self._hit_cell)
         if ok and float(f) * extension <= 1 + self.length * 1e-12 / length:
-            return min(1.0, float(f) * extension), np.array(x), int(self._boundary_labels[int(cid)])
+            point = np.array(x)
+            boundary = int(self._boundary_labels[int(cid)])
+            hit = min(1.0, float(f) * extension), point, boundary
+            if resolve_wall is None:
+                return hit
+            return (*hit, self.wall_normal(int(cid), point) if boundary in resolve_wall else None)
         return None
+
+    def wall_normal(self, face, point):
+        """Recover a unique outward normal at a flat exterior element impact."""
+        import vtk
+
+        tolerance = self.length * 1e-9
+
+        def outward(index):
+            cell = self.boundary.GetCell(index)
+            if not cell.IsLinear() and cell.GetCellType() not in (vtk.VTK_QUADRATIC_EDGE, vtk.VTK_QUADRATIC_TRIANGLE,
+                                                                   vtk.VTK_QUADRATIC_QUAD, vtk.VTK_BIQUADRATIC_QUAD):
+                return None
+            nodes = self.boundary.points[
+                [cell.GetPointId(j) for j in range(cell.GetNumberOfPoints())]]
+            first = nodes[1]-nodes[0]
+            second = nodes[2]-nodes[0] if self.dimension == 3 else np.array([0., 0., 1.])
+            normal = np.cross(first, second)
+            length = np.linalg.norm(normal)
+            if not np.isfinite(length) or length == 0:
+                return None
+            normal /= length
+            if np.max(np.abs((nodes-nodes[0]) @ normal)) > tolerance:
+                return None
+            return normal if (nodes[0]-self._inside_centers[index]) @ normal > 0 else -normal
+
+        normal = outward(face)
+        if normal is None:
+            return None
+        neighbors = vtk.vtkIdList()
+        self.boundary_locator.FindCellsWithinBounds((point[:, None] + [-tolerance, tolerance]).ravel(), neighbors)
+        for i in range(neighbors.GetNumberOfIds()):
+            candidate = neighbors.GetId(i)
+            if candidate == face:
+                continue
+            cell = self.boundary.GetCell(candidate)
+            closest, sub, coordinates, distance = [0.] * 3, vtk.reference(0), [0.] * 3, vtk.reference(0.)
+            found = cell.EvaluatePosition(point, closest, sub, coordinates, distance, [0.] * cell.GetNumberOfPoints())
+            if found >= 0 and float(distance) <= tolerance**2:
+                other = outward(candidate)
+                if other is None or normal @ other < 1-1e-8:
+                    return None
+        return normal
 
 
 @dataclass
@@ -542,6 +589,7 @@ class TrackingSettings:
     relaxation_s: float | None = None
     initial_slip_m_s: tuple[float, float, float] = (0., 0., 0.)
     acceleration_m_s2: tuple[float, float, float] = (0., 0., 0.)
+    wall_restitution: float | None = None
 
     def validate(self):
         for k in ("max_time", "max_step", "min_step", "rtol", "atol"):
@@ -564,6 +612,9 @@ class TrackingSettings:
                 raise ValueError("Initial slip requires inertial tracking.")
         elif not np.isfinite(self.relaxation_s) or self.relaxation_s < 2 * self.min_step:
             raise ValueError("Relaxation time must be finite and at least twice the minimum step.")
+        if self.wall_restitution is not None and (self.relaxation_s is None or not self.walls or
+                not np.isfinite(self.wall_restitution) or not 0 < self.wall_restitution <= 1):
+            raise ValueError("Specular rebound requires inertial tracking, exterior walls and restitution above zero through one.")
         if set(self.outlets) & set(self.walls):
             raise ValueError("A boundary cannot be both an outlet and a wall.")
 
@@ -581,6 +632,7 @@ class Trajectory:
     status: str
     boundary: int | None = None
     diagnostic: str = ""
+    wall_rebounds: list[dict] = field(default_factory=list)
 
     @property
     def residence_time(self):
@@ -760,7 +812,7 @@ class TraceResult:
                            prefix + "velocity": p.velocity, prefix + "length": p.path_length})
             for i, v in enumerate(p.integrals.values()):
                 arrays[prefix + f"a{i}"] = v
-            summaries.append({**p.summary(), "integral_names": list(p.integrals)})
+            summaries.append({**p.summary(), "integral_names": list(p.integrals), "wall_rebounds": p.wall_rebounds})
         arrays["metadata"] = np.array(json.dumps({"tracking": self.metadata, "particles": summaries}))
         with open(filename, "wb") as f:
             np.savez_compressed(f, **arrays)
@@ -776,7 +828,8 @@ class TraceResult:
                                             z[prefix + "time"], z[prefix + "position"], z[prefix + "velocity"],
                                             z[prefix + "length"],
                                             {k: z[prefix + f"a{i}"] for i, k in enumerate(s["integral_names"])},
-                                            s["termination_status"], s["termination_boundary"], s["diagnostic"]))
+                                            s["termination_status"], s["termination_boundary"], s["diagnostic"],
+                                            s.get("wall_rebounds", [])))
         return cls(particles, meta["tracking"])
 
 
@@ -818,6 +871,9 @@ def trace(field: MeshField, release: Release, settings=None, *,
     status = np.full(n, "", dtype=object)
     diagnostic = np.full(n, "", dtype=object)
     boundaries = [None] * n
+    restitution = settings.wall_restitution
+    reflecting = set(settings.walls) if restitution is not None else None
+    wall_rebounds = [[] for _ in range(n)]
     if tau is not None:
         y[:, -3:] = values[:, :3] + settings.initial_slip_m_s
     velocity = values[:, :3] if tau is None else y[:, -3:]
@@ -941,9 +997,12 @@ def trace(field: MeshField, release: Release, settings=None, *,
             tangent = k1[j, :3] if arc_direction is not None else velocity[i]
             speed = np.linalg.norm(tangent)
             event_step = max(settings.min_step, settings.atol / max(speed, 1e-300))
-            hit = field.hit(y[i, :3], y[i, :3] + dt[j] * tangent)
-            if hit is not None and dt[j] <= event_step * 2:
-                frac, point, boundary = hit
+            approach = y[i, :3] + dt[j] * tangent
+            localize = dt[j] <= event_step * 2
+            hit = field.hit(y[i, :3], approach, resolve_wall=reflecting if localize else None)
+            if hit is not None and localize:
+                frac, point, boundary = hit[:3]
+                normal = hit[3] if reflecting else None
                 elapsed = dt[j] * frac
                 y[i] += elapsed * k1[j]
                 y[i, :3] = point
@@ -951,7 +1010,29 @@ def trace(field: MeshField, release: Release, settings=None, *,
                 boundaries[i] = boundary
                 status[i] = ("outlet" if boundary in settings.outlets else
                              "wall" if boundary in settings.walls else "open_boundary")
+                if reflecting and boundary in reflecting:
+                    incident = velocity[i].copy()
+                    speed = float(incident @ normal) if normal is not None else 0.
+                    if speed > settings.stagnation_speed:
+                        # The event is archived at the exact hit; a small inward shift only restarts integration.
+                        inward = point-normal*max(field.length*1e-10, settings.atol*1e-3)
+                        fluid, cell = field.sample(inward[None, :], t[i], return_cells=True, hint=cells[i:i+1])
+                        if np.isfinite(fluid).all() and cell[0] >= 0:
+                            velocity[i] = incident - (1+restitution)*speed*normal
+                            sample = len(history[i]) - int(t[i] <= history[i][-1][0])
+                            wall_rebounds[i].append(dict(sample=sample, boundary=boundary, time_s=float(t[i]),
+                                position_m=point.tolist(), normal=normal.tolist(), incident_m_s=incident.tolist(),
+                                reflected_m_s=velocity[i].tolist(), restitution=restitution))
+                            boundaries[i], status[i] = None, ""
+                            values[i], cells[i] = fluid[0], cell[0]
+                            h[i] = min(ceiling, max(dt[j], settings.min_step)*2.)
+                        else:
+                            status[i], diagnostic[i] = "numerical_failure", "Cannot restart inside the wall after impact."
+                    else:
+                        status[i], diagnostic[i] = "numerical_failure", "Rebound requires a resolved flat wall impact."
                 row = (t[i], y[i].copy(), velocity[i].copy())
+                if not status[i]:
+                    y[i, :3] = inward
                 if t[i] > history[i][-1][0]:
                     history[i].append(row)
                 else:
@@ -979,7 +1060,7 @@ def trace(field: MeshField, release: Release, settings=None, *,
         particles.append(Trajectory(i, float(release.times[i]), float(release.weights[i]), ts, states[:, :3],
                                     np.array([r[2] for r in rows]), states[:, 3],
                                     {k: states[:, 4 + j] for j, k in enumerate(field.scalars)},
-                                    str(status[i]), boundaries[i], str(diagnostic[i])))
+                                    str(status[i]), boundaries[i], str(diagnostic[i]), wall_rebounds[i]))
     progress(n, n)
     return TraceResult(particles, {**field.metadata, "settings": asdict(settings), "release": release.metadata,
                                   "release_coordinates_m": release.positions.tolist(),

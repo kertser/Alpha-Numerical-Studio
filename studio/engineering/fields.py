@@ -528,14 +528,17 @@ def trace(sol, model, release, cancel=lambda: False):
     except ValueError as exc:
         raise Error("invalid-injection") from exc
     inertia = release.get("inertia")
-    # Explicit and default flow walls stop inertial tracks on first contact.
-    # Keep unlabeled faces and symmetry planes separate from collecting walls.
+    # Only identified flow walls collect or reflect inertial tracks.
+    # Keep unlabeled faces, ports and symmetry planes separate.
     exterior = {int(i) for i in field.boundary.cell_data["bnd"] if i > 0}
     ports = set().union(*(boundaries(kind) for kind in ("spf.inlet", "spf.outlet", "spf.open", "spf.symmetry")))
+    walls = tuple(sorted(exterior - ports)) if inertia else ()
+    restitution = inertia.get("wall_restitution") if inertia else None
+    require(restitution is None or walls, "particle-rebound-walls")
     settings = particles.TrackingSettings(max_time=release["duration"], max_step=release["step"],
                                           max_steps=min(4096, 16384//len(seed.positions)),
                                           outlets=boundaries("spf.outlet"),
-                                          walls=tuple(sorted(exterior - ports)) if inertia else (),
+                                          walls=walls, wall_restitution=restitution,
                                           relaxation_s=inertia["relaxation_s"] if inertia else None,
                                           acceleration_m_s2=tuple(inertia.get("acceleration_m_s2", (0., 0., 0.)))
                                           if inertia else (0., 0., 0.),
@@ -547,6 +550,8 @@ def trace(sol, model, release, cancel=lambda: False):
     def history(track):
         row = dict(summary=track.summary(), time_s=track.time.tolist(),
                    position_m=track.position.tolist(), velocity_m_s=track.velocity.tolist())
+        if track.wall_rebounds:
+            row["wall_rebounds"] = track.wall_rebounds
         if scalars:
             row["pressure_integral_Pa_s"] = track.integrals["pressure"].tolist()
         return row

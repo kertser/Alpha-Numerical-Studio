@@ -749,6 +749,7 @@ export type AccelerationMS2 = [number | number, number | number, number | number
  */
 export type InitialSlipMS = [number | number, number | number, number | number];
 export type RelaxationS = number;
+export type WallRestitution = number | null;
 export type Step = number;
 export type X1 = number;
 export type Y1 = number;
@@ -2277,6 +2278,7 @@ export interface ParticleInertia {
   acceleration_m_s2?: AccelerationMS2;
   initial_slip_m_s: InitialSlipMS;
   relaxation_s: RelaxationS;
+  wall_restitution?: WallRestitution;
 }
 export interface InletRelease {
   count: Count;

@@ -1220,6 +1220,7 @@ class SaveMaterials(Request):
 
 
 class ParticleInertia(Record):
+    wall_restitution: Annotated[Number, Field(gt=0, le=1)] | None = None
     acceleration_m_s2: Annotated[list[Number], Field(min_length=3, max_length=3)] | None = None
     relaxation_s: Number = Field(ge=2e-9, le=1e6)
     initial_slip_m_s: Annotated[list[Number], Field(min_length=3, max_length=3)]

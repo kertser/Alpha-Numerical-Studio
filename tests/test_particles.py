@@ -476,3 +476,31 @@ def test_inertial_settling_from_rest():
     settings.relaxation_s = None
     with pytest.raises(ValueError, match="requires inertial"):
         settings.validate()
+
+
+def test_inertial_specular_wall_rebound(tmp_path):
+    tau, restitution = .2, .5
+    field = field2d(scalar=lambda x, t: np.full(len(x), 7.0))
+    settings = TrackingSettings(max_time=2., max_step=.05, relaxation_s=tau, initial_slip_m_s=(-1., 1., 0.),
+                                wall_restitution=restitution, rtol=1e-7, atol=1e-10, outlets=(2,), walls=(3,))
+    result = trace(field, Release([[.1, .9]]), settings)
+    particle, = result.trajectories
+    assert particle.status == "outlet" and particle.boundary == 2, particle.summary()
+    impact, = particle.wall_rebounds
+    time = tau*np.log(2)
+    assert impact["time_s"] == pytest.approx(time, abs=2e-7)
+    assert impact["boundary"] == 3
+    np.testing.assert_allclose(impact["normal"], [0., 1., 0.], atol=1e-12)
+    np.testing.assert_allclose(impact["incident_m_s"], [.5, .5, 0.], atol=2e-7)
+    np.testing.assert_allclose(impact["reflected_m_s"], [.5, -.25, 0.], atol=2e-7)
+    after = np.arange(len(particle.time)) >= impact["sample"]
+    np.testing.assert_allclose(particle.velocity[:, 0], 1-np.exp(-particle.time/tau), atol=2e-7)
+    np.testing.assert_allclose(particle.velocity[after, 1], -.25*np.exp(-(particle.time[after]-time)/tau), atol=2e-7)
+    np.testing.assert_allclose(particle.position[after, 1], 1-.05*(1-np.exp(-(particle.time[after]-time)/tau)), atol=2e-7)
+    np.testing.assert_allclose(particle.position[impact["sample"]], impact["position_m"], atol=1e-12)
+    np.testing.assert_allclose(particle.integrals["exposure"], 7*particle.time, atol=1e-8)
+    assert np.all(np.diff(particle.time) > 0)
+    assert result.statistics()["outlet_recovery_fraction"] == 1.
+    path = tmp_path/"reflected.npz"
+    result.save(path)
+    assert type(result).load(path).trajectories[0].wall_rebounds == particle.wall_rebounds
