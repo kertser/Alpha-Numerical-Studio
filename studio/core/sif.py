@@ -183,6 +183,7 @@ class SifContext:
             self.params[f"xref{i}_"] = float(v)
         self.n_nodes = n_nodes
         self.equation_extra: dict = {}
+        self.acoustic_resistances: dict = {}
         self.nonlinear: set[str] = set()
         self.phys_nonlinear: dict[str, set[str]] = {}  # physics tag -> set of nonlinear variables
         self.warnings: list[str] = []
@@ -926,6 +927,7 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                 target[d].update(fn(c, ctx, d))
 
     # ---- boundaries (merged across physics)
+    acoustic_resistances = []
     bc = {b: {} for b in boundaries}
     for ph in ctx.active:
         ctx._current_physics = ph
@@ -956,6 +958,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                 kws = {}
                 for fn in fns:
                     kws.update(fn(f, ctx, domain))
+                if impedance := ctx.acoustic_resistances.get((f.tag, domain)):
+                    acoustic_resistances.append(dict(node=f.tag, boundaries=faces, domain=domain, **impedance))
                 for b in faces:
                     values = _rigid_stop(ctx, b, f) if f.kind == "solid.stop" else kws
                     if (f.kind == "acpr.pwr" and step.kind == "study.time" and axi
@@ -1377,6 +1381,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
     meta["analysis"] = analysis
     if axi and step.kind in ("study.time", "study.eigen") and "acpr" in active_kinds:
         meta["acoustic_annulus"] = True
+    if acoustic_resistances:
+        meta["acoustic_resistances"] = acoustic_resistances
     facet_buckling = analysis == "buckling" and "shell" in active_kinds
     if facet_buckling:
         surface = shell_surface_kind(ctx.comp.child("geometry"))

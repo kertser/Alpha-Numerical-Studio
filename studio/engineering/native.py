@@ -1115,8 +1115,12 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
         if route == "acpr" and timed:
             names = ("transient_acoustic_pressure",)
             initial = interfaces[0].child("acpr.start")
-            if initial and initial.enabled:
+            resistances = meta.get("acoustic_resistances", [])
+            if (initial and initial.enabled) or resistances:
                 names = (*names, "acoustic_pressure_rate")
+            if resistances:
+                extra["transient_acoustic_impedance"] = resistances
+            if initial and initial.enabled:
                 extra["acoustic_initial_state"] = dict(pressure=initial.get("initial_pressure"),
                                                        pressure_rate=initial.get("initial_pressure_rate"))
             deck = (path/"case.sif").read_text()

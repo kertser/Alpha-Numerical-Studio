@@ -42,6 +42,16 @@ def impedance_samples(samples, frequencies):
     return resistance, reactance
 
 
+def transient_impedance_ratio(resistance, density, speed):
+    """Ratio to the local characteristic impedance for bounded WaveSolver iteration."""
+    if not all(math.isfinite(x) and x > 0 for x in (resistance, density, speed)):
+        raise ValueError("Use positive constant resistance, fluid density and sound speed.")
+    ratio = resistance/(density*speed)
+    if not .5-1e-12 <= ratio <= 2.+1e-12:
+        raise ValueError("Set the resistance between 0.5 and 2 times the local fluid impedance ρc.")
+    return ratio
+
+
 class ExteriorField:
     """Exterior field of one solution from the pressure on a set of boundaries."""
 

@@ -772,6 +772,82 @@ def test_transient_transmission_through_a_fluid_interface(tmp_path):
                 np.testing.assert_allclose(actual, expected, atol=.045, rtol=0.)
 
 
+@pytest.mark.parametrize("dimension, ratios", [("2D", (.5, 2.)), ("3D", (2.,))])
+def test_transient_resistive_termination(tmp_path, dimension, ratios):
+    from studio.engineering.fields import solution_archive
+
+    length, duration, amplitude = .16, .0006, 5.
+    density, speed = 1.204, 343.2
+    interval, outputs = .00008, 16
+    knots = np.linspace(0, duration, 31)
+    times = np.r_[knots, interval*outputs]
+    drive = np.r_[amplitude*np.sin(np.pi*knots/duration)**2, 0.]
+    drive[-2] = 0.
+    project = tmp_path/"resistive-acoustic-termination"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        if dimension == "2D":
+            a.insert("rectangle", w="160[mm]", h="20[mm]")
+        else:
+            a.insert("block", w="160[mm]", d="20[mm]", h="20[mm]")
+        a.prepare()
+        a.interface("acpr")
+        a.interface("time")
+        a.assign("material", [1], library="Air")
+        ends = sorted(a.shape["entities"]["boundary"], key=lambda face: sum(face["bounds"][::3]))
+        inlet, outlet = ends[0]["number"], ends[-1]["number"]
+        a.edit("define", kind="func.interp", name="pulse", argument="time", argument_unit="s", output_unit="Pa",
+               table=[dict(x=f"{t:.12g}[s]", y=f"{p:.12g}[Pa]") for t, p in zip(times, drive, strict=True)])
+        a.assign("acpr.pressure", [inlet], p0="pulse(t)")
+        termination = a.assign("acpr.imp", [outlet], Z="1[Pa*s/m]", Zimag="1[Pa*s/m]")
+        if dimension == "2D":
+            assert any(row["code"] == "acoustic-impedance-resistive" and row["field"] == "Zimag"
+                       for row in a.science()["issue_refs"].values())
+            a.assign("acpr.imp", [outlet], node=termination, Z="1[Pa*s/m]", Zimag="0[Pa*s/m]")
+            assert any(row["code"] == "acoustic-impedance-range" and row["field"] == "Z"
+                       for row in a.science()["issue_refs"].values())
+        view = a.science()
+        study = view["study"]
+        a.edit("configure-time", study=study, interval="80[us]", outputs=outputs, substeps=10, bdf="2")
+        a.size("6[mm]")
+        mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
+        for ratio in ratios:
+            resistance = ratio*density*speed
+            node = a.assign("acpr.imp", [outlet], node=termination, Z=f"{resistance:.12g}[Pa*s/m]", Zimag="0[Pa*s/m]")
+            assert node == termination and a.science()["mesh"] == mesh
+            assert not a.science()["diagnostics"], a.science()["diagnostics"]
+            job = run_job(a, "compute", study=study, mesh=mesh)
+            result = job["result"]
+            source = result["source"]
+            law, = result["transient_acoustic_impedance"]
+            reflection = (ratio-1)/(ratio+1)
+            assert law["domain"] == 1 and law["boundaries"] == [outlet]
+            assert law["resistance_Pa_s_m"] == pytest.approx(resistance)
+            assert law["fluid_impedance_Pa_s_m"] == pytest.approx(density*speed)
+            assert law["normal_reflection"] == pytest.approx(reflection)
+            address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+            with solution_archive(service.artifact(address), source) as sol:
+                x = sol.topo.nodes[:, 0]*sol.scale
+                maximum = dot = norm = 0.
+                for i, frame in enumerate(sol.frames):
+                    def pulse(distance):
+                        return np.interp(frame.value-distance/speed, times, drive)
+
+                    incident = pulse(x)
+                    # The first echo from the imposed-pressure inlet reverses sign.
+                    echo = pulse(2*length-x)-pulse(2*length+x)
+                    actual = sol.arrays(i)["acoustic pressure"]
+                    maximum = max(maximum, float(np.max(abs(actual-incident-reflection*echo))))
+                    dot += float((actual-incident) @ echo)
+                    norm += float(echo @ echo)
+                    pressure, rate = result["series"][i]["fields"]
+                    assert pressure["unit"] == "Pa" and rate["unit"] == "Pa/s"
+                recovered = dot/norm
+                assert abs(recovered-reflection) < .006
+                assert maximum < .055
+                print("Transient acoustic termination", dimension, ratio, job["run"], maximum, recovered, flush=True)
+
 def test_annular_transient_acoustic_radial_wave(tmp_path):
     from studio.engineering.fields import solution_archive
 

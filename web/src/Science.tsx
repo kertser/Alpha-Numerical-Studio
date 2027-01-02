@@ -492,6 +492,13 @@ export type Job = {
     domain_history?: DomainHistory
     acoustic_diffusivity?: { domain: number; diffusivity_m2_s: number }[]
     acoustic_initial_state?: { pressure: string; pressure_rate: string }
+    transient_acoustic_impedance?: {
+      node: string
+      boundaries: number[]
+      resistance_Pa_s_m: number
+      fluid_impedance_Pa_s_m: number
+      normal_reflection: number
+    }[]
     heat_monitors?: HeatMonitorArchive[]
     series?: (Dataset & {
       acoustic_power?: AcousticPowerReport
@@ -2852,8 +2859,13 @@ export function Science({
                       {spec.kind === 'acpr.src' && (
                         <p>Enter the complex peak volume injected per unit fluid volume and time, using exp(+iωt).</p>
                       )}
-                      {spec.kind === 'acpr.imp' &&
-                        <ImpedanceField draft={impedance} change={draft => { changeImpedance(draft); dirty(true) }} />}
+                      {spec.kind === 'acpr.imp' && (
+                        <>
+                          {info.time && <p>Use constant resistance from 0.5 to 2 times the local fluid impedance ρc and zero reactance.</p>}
+                          {(!info.time || impedance.tabulated) &&
+                            <ImpedanceField draft={impedance} change={draft => { changeImpedance(draft); dirty(true) }} />}
+                        </>
+                      )}
                       {spec.fields
                         .filter((p) => !(spec.kind === 'optics.medium' &&
                           ((lib && p.key === 'n') || (phase.law !== 'auto' && p.key === 'g') ||
@@ -4101,6 +4113,14 @@ export function Science({
                         ['Pressure', result.acoustic_initial_state.pressure],
                         ['Pressure rate', result.acoustic_initial_state.pressure_rate],
                       ]} />
+                    </PropertySection>}
+                    {!!result.transient_acoustic_impedance?.length && <PropertySection title="Submitted resistive terminations">
+                      {result.transient_acoustic_impedance.map(row => <PropertyFacts key={row.node + '-' + row.boundaries.join('-')} rows={[
+                        [row.boundaries.length === 1 ? 'Boundary' : 'Boundaries', row.boundaries.join(', ')],
+                        ['Specific resistance', describe(row.resistance_Pa_s_m) + ' Pa·s/m'],
+                        ['Fluid impedance ρc', describe(row.fluid_impedance_Pa_s_m) + ' Pa·s/m'],
+                        ['Normal-incidence reflection', describe(row.normal_reflection)],
+                      ]} />)}
                     </PropertySection>}
                     {!!result.acoustic_diffusivity?.length && <PropertySection title="Viscous acoustic attenuation">
                       <PropertyFacts rows={result.acoustic_diffusivity.map(({ domain, diffusivity_m2_s }) =>

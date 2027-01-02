@@ -3879,6 +3879,42 @@ def issues(state, model, refs=None):
         facts = evaluate(model)
         end = transient.meta["seconds"] * transient.meta["outputs"] if transient else None
         check_time_coverage(time_tables(acoustic, facts), end, "acoustic", issue)
+        if transient:
+            resistances = [node for node in excited if node.kind == "acpr.imp"]
+            if resistances:
+                fluid_materials = {domain: material for domain, material in assigned.items() if material.enabled}
+                parameters = model.parameters()
+                boundaries = {row["number"]: row for row in scope["entities"]["boundary"]}
+                for node in resistances:
+                    values = facts.get(node.tag, {})
+                    if node.meta.get("acoustic_impedance"):
+                        issue("Choose Constant impedance for a time-dependent termination.",
+                              "acoustic-impedance-constant", node=node, field="Z")
+                        continue
+                    if values.get("Zimag", {}).get("si", 0) != 0:
+                        issue("Set specific reactance to zero for a time-dependent termination.",
+                              "acoustic-impedance-resistive", node=node, field="Zimag")
+                        continue
+                    resistance = values.get("Z", {}).get("si")
+                    up = [boundaries[side]["up"] for side in node.selection.resolve(boundaries)]
+                    if any(len(adjacent) != 1 for adjacent in up):
+                        issue("Select exterior boundaries for the acoustic termination.",
+                              "acoustic-impedance-exterior", node=node, field="selection")
+                        continue
+                    for adjacent in up:
+                        material = fluid_materials.get(adjacent[0])
+                        if material is None or resistance is None:
+                            continue
+                        properties = material.get("values") or {}
+                        try:
+                            density, speed = (float(units.evaluate(properties[key], parameters)) for key in ("rho", "c"))
+                        except (KeyError, ValueError, TypeError):
+                            continue
+                        try:
+                            acoustics.transient_impedance_ratio(resistance, density, speed)
+                        except ValueError as exc:
+                            issue(str(exc), "acoustic-impedance-range", node=node, field="Z")
+                            break
         viscous = False
         for material in comp.child("materials").children:
             if not material.enabled:
@@ -4701,14 +4737,16 @@ def inspect(state, model, db, revision):
     initial_acoustic = projected.component.child("physics.acpr").child("acpr.start") if route == "acpr" else None
     authored_acoustic_initial = timed and initial_acoustic and initial_acoustic.enabled
     if timed and route == "acpr":
+        resistive = any(n.enabled and n.kind == "acpr.imp" and n.meta.get("assignment")
+                        for n in projected.component.child("physics.acpr").children)
         if authored_acoustic_initial:
             view["time"]["acoustic_initial"] = True
         acoustic = view["formulations"]["acpr"]
         acoustic.update(formulation="Annular pressure waves · WaveSolver" if axial else "Transient pressure waves · WaveSolver", study="time",
-            fields=["transient_acoustic_pressure", *(["acoustic_pressure_rate"] if authored_acoustic_initial else [])],
+            fields=["transient_acoustic_pressure", *(["acoustic_pressure_rate"] if authored_acoustic_initial or resistive else [])],
             initial="Authored pressure and pressure rate" if authored_acoustic_initial else "Zero pressure and zero pressure rate",
             boundaries=[feature for feature in acoustic["boundaries"] if feature not in ACOUSTIC_FREQUENCY_ONLY],
-            restriction="Cartesian fluids. Viscous diffusivity uses pressure, hard or soft walls. Lossless fluids also support normal acceleration and plane wave radiation.")
+            restriction="Cartesian fluids. Viscous diffusivity uses pressure, hard or soft walls. Lossless fluids also support normal acceleration, plane wave radiation and constant resistive impedance.")
     if modal and route == "acpr":
         view["formulations"]["acpr"].update(formulation="Lossless acoustic cavity modes", study="eigen",
             fields=["acoustic_mode"], initial="Homogeneous acoustic eigenproblem", boundaries=["acpr.soft"],

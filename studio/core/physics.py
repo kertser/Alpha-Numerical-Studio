@@ -2344,8 +2344,8 @@ define_physics(PhysicsDef(
                           "coupling tolerance. The study's Max coupling iterations applies instead when larger.")])
 
 # =========================================================================== Pressure Acoustics
-ACOUSTIC_FREQUENCY_ONLY = frozenset(("acpr.src", "acpr.imp", "acpr.swr", "acpr.efc"))
-ACOUSTIC_INVISCID_BOUNDARIES = frozenset(("acpr.nacc", "acpr.pwr"))
+ACOUSTIC_FREQUENCY_ONLY = frozenset(("acpr.src", "acpr.swr", "acpr.efc"))
+ACOUSTIC_INVISCID_BOUNDARIES = frozenset(("acpr.nacc", "acpr.pwr", "acpr.imp"))
 
 
 def _acpr_material(node, ctx, domain):
@@ -2477,11 +2477,38 @@ feature("acpr.nacc", "Normal Acceleration", "nacc", "feature_boundary", "boundar
                *matprop_props(["rho"], "Density")],
         equation=r"$-\mathbf{n}\cdot\left(-\frac{1}{\rho}\nabla p\right) = a_n$")
 def _acpr_imp(n, ctx, d=None):
-    density = ctx.matnum(n, "rho", d, src_key="rho_src", boundary=True)
+    from .sif import SifError, SifValue
+
     real, imag = n.get("Z", "1"), n.get("Zimag", "0")
+    if ctx.step.kind == "study.time":
+        from .acoustics import transient_impedance_ratio
+
+        if n.meta.get("acoustic_impedance"):
+            raise SifError(f"{n.label}: use constant resistance for a Time Dependent study.")
+        material = n.parent.child("acpr.pam")
+        values = [ctx.value(real), ctx.value(imag), ctx.matval(material, "rho", d), ctx.matval(material, "c", d)]
+        if any(value.depends for value in values):
+            raise SifError(f"{n.label}: use constant resistance and fluid properties.")
+        resistance, reactance, density, speed = (float(value.text.removeprefix("Real ")) for value in values)
+        if reactance != 0:
+            raise SifError(f"{n.label}: set the specific reactance to zero for a Time Dependent study.")
+        try:
+            ratio = transient_impedance_ratio(resistance, density, speed)
+        except ValueError as exc:
+            raise SifError(f"{n.label}: {exc}") from exc
+        ctx.acoustic_resistances[n.tag, d] = dict(resistance_Pa_s_m=resistance, fluid_impedance_Pa_s_m=density*speed,
+                                                  normal_reflection=(ratio-1)/(ratio+1))
+        # The implicit plane-wave damping supplies 1/c. Its iterated correction
+        # gives the local characteristic coefficient rho/R on the pressure rate.
+        coefficient = (1/ratio-1)/speed
+        result = {"Plane Wave BC": True}
+        if coefficient:
+            rate = "Acoustic Pressure Velocity"
+            result["Source Acceleration"] = SifValue(f'Variable {rate}\n    Real MATC "{coefficient:.17g}*tx"', (rate,))
+        return result
+    density = ctx.matnum(n, "rho", d, src_key="rho_src", boundary=True)
     if table := n.meta.get("acoustic_impedance"):
         from .acoustics import impedance_samples
-        from .sif import SifError
 
         try:
             resistance, reactance = impedance_samples(table["samples_hz"], ctx.frequencies_hz)
@@ -2590,9 +2617,12 @@ def _acpr_solvers(ph, ctx):
         s = {"Equation": "Pressure Wave Equation", "Procedure": ("WaveSolver", "WaveSolver"),
              "Variable": "Acoustic Pressure"}
         initial = ph.child("acpr.start")
-        if initial and initial.enabled:
+        impedance = not eigen and any(n.enabled and n.kind == "acpr.imp" for n in ph.children)
+        if impedance or initial and initial.enabled:
             s["Calculate Velocity"] = True
         s.update(ctx.solver_settings(ph, nonlin(maxit=1)))
+        if impedance:
+            s.update({"Nonlinear System Max Iterations": 60, "Nonlinear System Convergence Tolerance": 1e-10})
         return [s]
     s = {"Equation": "Helmholtz Equation", "Procedure": ("HelmholtzSolve", "HelmholtzSolver"),
          "Variable": "-dofs 2 Pressure Wave"}
