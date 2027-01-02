@@ -1586,3 +1586,112 @@ def test_independent_transient_contact_voltages(tmp_path, dimension):
                     assert abs(energy["balance"]["residual"]) < 1e-8
                 print("Independent contact programs", job["run"], dimension, a_v, b_v, heat["total_"+suffix], power,
                       pair_heat["maximum_relative_trace_error"], energy.get("balance"), flush=True)
+
+
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_mixed_current_and_voltage_contact_programs(tmp_path, dimension):
+    import numpy as np
+    from studio.engineering.fields import solution_archive
+
+    spatial = dimension == "3D"
+    length = .005 if spatial else .010
+    height, depth, sigma, resistance = .020, .008, 10., .0015
+    with Service.blank(tmp_path/"mixed-contact-drives") as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        for x in ("0[mm]", f"{length}[m]"):
+            if spatial:
+                a.insert("block", x=x, w=f"{length}[m]", d="20[mm]", h="8[mm]")
+            else:
+                a.insert("rectangle", x=x, w="10[mm]", h="20[mm]")
+        finalizer, = (row["node"] for row in a.snap["nodes"] if row["kind"] == "geom.finalize")
+        a.edit("configure", node=finalizer, fields=dict(action="none"))
+        a.prepare()
+        for kind in ("ec", "ht", "mp.jh", "time"):
+            a.interface(kind)
+        domains = sorted(a.shape["entities"]["domain"], key=lambda row: row["bounds"][0])
+        a.assign("material", [row["number"] for row in domains], sigma="10[S/m]", k="8[W/(m*K)]",
+                 rho="2000[kg/m^3]", Cp="800[J/(kg*K)]")
+        left, right = (next(row["number"] for row in a.shape["entities"]["boundary"] if np.allclose(
+            [row["bounds"][0], row["bounds"][3]], x, atol=1e-9, rtol=0)) for x in (0., 2*length))
+        a.assign("ht.temperature", [left, right], T0="300[K]")
+        a.assign("ht.init", T0="300[K]")
+        study = a.science()["study"]
+        a.edit("configure-time", study=study, interval="1[s]", outputs=4, substeps=1, bdf="2")
+        pair, = (row["node"] for row in a.snap["nodes"] if row["kind"] == "pair.identity")
+        a.edit("configure", node=pair, fields=dict(rth=".002[m^2*K/W]", electrical_resistance=".0015[ohm*m^2]",
+                                                   source_heat_fraction=".65"))
+        voltage, current = [0., 1.5, 1., 0., -.5], [0., 800., 0., -1250., 500.]
+        for name, unit, levels in (("electrodeBias", "V", voltage), ("inwardDrive", "A/m^2", current)):
+            a.edit("define", kind="func.interp", name=name, argument="time", argument_unit="s",
+                   output_unit=unit, table=[dict(x=f"{t}[s]", y=f"{value}[{unit}]")
+                                            for t, value in enumerate(levels)])
+        a.assign("ec.pot", [left], V0="electrodeBias(t)*(1+0.4*cos(pi*y/20[mm]))")
+        a.assign("ec.ncd", [right], Jn="inwardDrive(t)")
+        if spatial:
+            for interface in ("ec", "ht"):
+                a.edit("configure-solver", study=study, interface=interface, linear="iterative",
+                       tolerance=1e-14 if interface == "ht" else 1e-12)
+        a.size(".8[mm]" if spatial else ".65[mm]")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=study, mesh=mesh["run"])
+        result = job["result"]
+        assert result["convergence"] == "converged"
+        assert {row["table"]: row["unit"] for row in result["electrical_schedules"]} == {
+            "electrodeBias": "V", "inwardDrive": "A/m^2"}
+        source = result["source"]
+        blob = service.artifact(dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"]))
+        measure, unit = (height*depth, "W") if spatial else (height, "W_per_m")
+        k = np.pi/height
+        kl = k*length
+        from_voltage = sigma*k/np.tanh(kl)
+        from_current = sigma*k*np.tanh(kl)
+        with solution_archive(blob, source) as sol:
+            x, y, _ = (sol.topo.nodes*sol.scale).T
+            first = sol._node_mask("domain", [domains[0]["number"]])
+            if spatial:
+                face, = sol.meta["contact_joule_heat"]
+                assert face["tangent_axes"] == [1, 2]
+                samples = np.linspace(0., 1., 41)
+                y_face, z_face = (axis.ravel() for axis in np.meshgrid(samples, samples))
+                powers = [(i, degree-i) for degree in range(6) for i in range(degree+1)]
+                face_basis = np.column_stack([y_face**i*z_face**j for i, j in powers])
+                scale = np.max(np.abs([voltage, current]), axis=1)
+            for i, (frame, bias, inward) in enumerate(zip(result["series"], voltage[1:], current[1:], strict=True)):
+                heat = frame["contact_joule_heat"]
+                assert heat["drive_programs"] == [dict(table="electrodeBias", quantity="voltage_V", value=bias),
+                                                   dict(table="inwardDrive", quantity="current_density_A_m2", value=inward)]
+                region, = heat["pairs"]
+                assert region["source_fraction"] == .65
+                assert region["maximum_relative_trace_error"] < (.02 if spatial else .001)
+                if spatial:
+                    assert region["area_m2"] == pytest.approx(measure)
+                left_mode = .4*bias
+                mode_current = left_mode/np.cosh(kl)/(resistance+1/from_voltage+1/from_current)
+                first_face = left_mode/np.cosh(kl)-mode_current/from_voltage
+                second_face = mode_current/from_current
+                modal = np.where(first,
+                                 (left_mode*np.sinh(k*(length-x))+first_face*np.sinh(k*x))/np.sinh(kl),
+                                 second_face*np.cosh(k*(2*length-x))/np.cosh(kl))
+                analytical = bias+inward*x/sigma+np.where(first, 0., inward*resistance)+modal*np.cos(k*y)
+                numerical = sol.arrays(i)["potential"]
+                np.testing.assert_allclose(numerical, analytical, rtol=0., atol=.003 if spatial else .00025)
+                if spatial:
+                    assert np.sqrt(np.mean((numerical-analytical)**2)) < .00025
+                    # Check the applied polynomial against the independent local
+                    # jump, separately from the native mortar trace error bound.
+                    jump = resistance*(-inward+mode_current*np.cos(np.pi*y_face))
+                    amplitudes = np.array([bias, inward])/scale
+                    for side in face["jump_coefficients"]:
+                        np.testing.assert_allclose(face_basis @ side @ amplitudes, jump,
+                                                   rtol=0., atol=.001*np.max(abs(jump)))
+                power = measure*resistance*(inward**2+mode_current**2/2)
+                assert heat["total_"+unit] == pytest.approx(power, rel=.002)
+                assert heat["potential_sha256"] == next(row["hash"] for row in frame["fields"] if row["name"] == "potential")
+                energy = frame["contact_thermal_energy"].get("balance")
+                if i >= 2:
+                    assert abs(energy["residual"]) < 1e-8
+                print("Mixed contact programs", job["run"], dimension, bias, inward, heat["total_"+unit], power,
+                      region["maximum_relative_trace_error"], energy, flush=True)

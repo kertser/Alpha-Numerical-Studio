@@ -103,20 +103,21 @@ class IndependentContactHeat:
     degrees: tuple[tuple[int, ...], ...]
     trace_error: float
 
-    def record(self):
+    def record(self, *, normalized=False):
         if len(self.axes) == 1:
             geometry = dict(tangent=self.axes[0], origin_m=self.origin[0], length_m=self.spans[0])
-            power_key = "power_matrix_W_per_m_V2"
+            power_unit = "W_per_m"
         else:
             geometry = dict(spatial=True, tangent_axes=list(self.axes), origin_m=list(self.origin),
                             spans_m=list(self.spans), area_m2=math.prod(self.spans))
-            power_key = "power_matrix_W_V2"
+            power_unit = "W"
+        power_key = "power_matrix_" + power_unit + ("" if normalized else "_V2")
         return dict(pair=self.pair, source=list(self.source), destination=list(self.destination),
                     source_fraction=self.source_fraction, **geometry,
                     **{power_key: self.power_matrix.tolist()}, jump_coefficients=self.coefficients.tolist(),
                     maximum_relative_trace_error=self.trace_error)
 
-    def flux_expression(self, share, side, symbols, tables):
+    def flux_expression(self, share, side, symbols, excitation):
         coordinates = [f"(({symbols[axis]}-({origin:.17g}))/({span:.17g}))"
                        for axis, origin, span in zip(self.axes, self.origin, self.spans, strict=True)]
 
@@ -127,7 +128,7 @@ class IndependentContactHeat:
             return folded
 
         terms = []
-        for table, coefficients in zip(tables, self.coefficients[side].T, strict=True):
+        for level, coefficients in zip(excitation, self.coefficients[side].T, strict=True):
             count = max(powers[0] for powers in self.degrees)+1
             rows = [[] for _ in range(count)]
             for powers, value in zip(self.degrees, coefficients, strict=True):
@@ -137,7 +138,7 @@ class IndependentContactHeat:
             else:
                 along_first = [row[0] for row in rows]
             polynomial = horner(along_first, coordinates[0])
-            terms.append(f"{table}(t)*({polynomial})")
+            terms.append(f"({level})*({polynomial})")
         return f"({share/self.resistance:.17g})*({'+'.join(terms)})^2"
 
 
@@ -189,6 +190,30 @@ def independent_voltage_tables(interface, constant):
     return tables
 
 
+def mixed_drive_programs(interface, constant):
+    """One potential table and one inward current-density table on a Cartesian joint."""
+    kinds = {"ec.pot": ("V0", "voltage_V"), "ec.ncd": ("Jn", "current_density_A_m2")}
+    schedules = []
+    static = []
+    for node in prescribed_drives(interface):
+        if node.kind not in kinds:
+            continue
+        key, quantity = kinds[node.kind]
+        expression = node.get(key)
+        match = voltage_program(expression, spatial=node.kind == "ec.pot")
+        if match:
+            schedules.append((match[1], quantity))
+        else:
+            static.append((node, key, expression))
+    programs = sorted(set(schedules))
+    if len({quantity for _, quantity in programs}) != 2:
+        return None
+    if (len(programs) != 2 or programs[0][0] == programs[1][0]
+            or any(constant(node, key, expression) != 0. for node, key, expression in static)):
+        raise ValueError("Use one voltage table, one current-density table and zero static inputs on the resistive contact.")
+    return [dict(table=table, quantity=quantity) for table, quantity in programs]
+
+
 def independent_voltage_samples(names, tables, end=None):
     knots = {t for name in names for t, _ in tables[name]}
     if end is not None:
@@ -201,7 +226,7 @@ def independent_voltage_samples(names, tables, end=None):
     areas = abs(_cross(normalized[first], normalized))
     second = areas.argmax()
     if areas[second] < 1e-3:
-        raise ValueError("Give the two voltage tables independently varying values over the study.")
+        raise ValueError("Give the two drive tables independently varying values over the study.")
     return samples, samples[[first, second]]
 
 
@@ -525,7 +550,7 @@ def independent_face_profile(mesh, potentials, contact):
         error = max(error, float(np.max((errors[0]+errors[1]+difference)/scale)))
         coefficients.append(adjusted)
     if not np.isfinite(error) or error > .02:
-        raise ValueError("The native contact voltage is too irregular for the independently scheduled spatial source.")
+        raise ValueError(f"The native contact voltage fit error is {error:.3%}. Use a finer contact mesh or smoother drive shapes.")
     fraction = contact.get("source_heat_fraction", .5)
     if not 0 <= fraction <= 1:
         raise ValueError("The heat fraction assigned to the source side must be between zero and one.")

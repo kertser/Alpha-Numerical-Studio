@@ -2734,3 +2734,21 @@ def test_graded_contact_pad_tutorial(tmp_path):
             print("Graded contact pad", job["run"], grade, records[-1], flush=True)
         assert records[0] == pytest.approx(.0836905453, rel=.002)
         assert records[1] == pytest.approx(records[0]/4, rel=1e-7)
+        uniform, = (row for row in a.science()["rows"] if row["label"] == "Uniform electrode")
+        right = uniform["selection"]["entities"]
+        a.edit("remove-input", node=uniform["node"])
+        a.edit("define", kind="func.interp", name="returnCurrent", argument="time", argument_unit="s",
+               output_unit="A/m^2", table=[dict(x=f"{time}[s]", y=f"{value}[A/m^2]")
+                                           for time, value in ((0, 0), (2, 0), (3, -1250), (4, 0))])
+        a.prepare()
+        a.assign("ec.ncd", right, Jn="returnCurrent(t)")
+        current = run_job(a, "compute", study=view["study"], mesh=mesh["run"])["result"]
+        frame = current["series"][2]
+        assert frame["source"]["quantity"]["time_s"] == 3.
+        assert frame["source"]["mesh_hash"] == mesh["result"]["artifact"]
+        report = frame["contact_joule_heat"]
+        assert report["drive_programs"] == [dict(table="leftBias", quantity="voltage_V", value=0.),
+                                             dict(table="returnCurrent", quantity="current_density_A_m2", value=-1250.)]
+        assert report["total_W_per_m"] == pytest.approx(46.875, rel=.002)
+        assert abs(frame["contact_thermal_energy"]["balance"]["residual"]) < 1e-8
+        print("Graded contact pad with return current", current["source"]["run"], report["total_W_per_m"], flush=True)

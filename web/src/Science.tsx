@@ -395,6 +395,7 @@ type ContactJouleHeatReport = {
   reference_voltage_V?: number
   voltage_terminals?: { tag: string; label: string; table: string | null; voltage_V: number }[]
   voltage_programs?: { table: string; voltage_V: number }[]
+  drive_programs?: { table: string; quantity: 'voltage_V' | 'current_density_A_m2'; value: number }[]
   current_density_table?: string
   current_density_A_m2?: number
   reference_current_density_A_m2?: number
@@ -4852,6 +4853,7 @@ function ContactJouleHeat({ report, source }: { report: ContactJouleHeatReport; 
   const fraction = (pair: ContactJouleHeatReport['pairs'][number]) => pair.source_fraction ?? .5
   const terminals = report.voltage_terminals
   const programs = report.voltage_programs
+  const mixed = report.drive_programs
   const traceFit = report.pairs.some(pair => pair.maximum_trace_error_V !== undefined)
   function exportPower() {
     const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'potential_sha256',
@@ -4860,8 +4862,9 @@ function ContactJouleHeat({ report, source }: { report: ContactJouleHeatReport; 
         'balance_residual'].map(name => name + suffix), 'reaction_' + entities, 'source_heat_fraction', 'time_s',
       ...(report.spatial ? ['contact_area_m2'] : []), ...(traceFit ? ['maximum_trace_error_V'] : []),
       ...(report.voltage_table ? ['voltage_table', 'voltage_V', 'reference_voltage_V'] : []),
-      ...(programs ? ['maximum_relative_trace_error', ...programs.flatMap((_, i) =>
-        ['table', 'voltage_V'].map(key => `program_${i+1}_${key}`))] : []),
+      ...(programs || mixed ? ['maximum_relative_trace_error'] : []),
+      ...(programs ? programs.flatMap((_, i) => [`program_${i+1}_table`, `program_${i+1}_voltage_V`]) : []),
+      ...(mixed ? mixed.flatMap(({ quantity }, i) => [`program_${i+1}_table`, `program_${i+1}_${quantity}`]) : []),
       ...(terminals ? ['terminal_difference_V', 'reference_terminal_difference_V', ...terminals.flatMap((_, i) =>
         ['name', 'tag', 'table', 'voltage_V'].map(key => `terminal_${i+1}_${key}`))] : []),
       ...(report.current_density_table ? ['current_density_table', 'current_density_A_m2', 'reference_current_density_A_m2'] : [])]
@@ -4871,8 +4874,9 @@ function ContactJouleHeat({ report, source }: { report: ContactJouleHeatReport; 
       outward ?? '', residual ?? '', report.reaction_boundaries?.join(' ') ?? '', fraction(pair), time ?? '',
       ...(report.spatial ? [pair.area_m2] : []), ...(traceFit ? [pair.maximum_trace_error_V] : []),
       ...(report.voltage_table ? [report.voltage_table, report.voltage_V, report.reference_voltage_V] : []),
-      ...(programs ? [pair.maximum_relative_trace_error, ...programs.flatMap(program =>
-        [program.table, program.voltage_V])] : []),
+      ...(programs || mixed ? [pair.maximum_relative_trace_error] : []),
+      ...(programs ? programs.flatMap(program => [program.table, program.voltage_V]) : []),
+      ...(mixed ? mixed.flatMap(({ table, value }) => [table, value]) : []),
       ...(terminals ? [report.voltage_V, report.reference_voltage_V, ...terminals.flatMap(terminal =>
         [terminal.label, terminal.tag, terminal.table ?? '', terminal.voltage_V])] : []),
       ...(report.current_density_table ? [report.current_density_table, report.current_density_A_m2, report.reference_current_density_A_m2] : [])])
@@ -4890,6 +4894,9 @@ function ContactJouleHeat({ report, source }: { report: ContactJouleHeatReport; 
         describe(terminal.voltage_V) + ' V']) ?? []),
       ...(programs?.map((program): [string, string] => [program.table + ' · voltage table',
         describe(program.voltage_V) + ' V']) ?? []),
+      ...(mixed?.map(({ table, quantity, value }): [string, string] => quantity === 'voltage_V'
+        ? [table + ' · voltage table', describe(value) + ' V']
+        : [table + ' · current density table', describe(value) + ' A/m²']) ?? []),
       ...(report.voltage_V !== undefined ? [[terminals ? 'Terminal voltage difference' : 'Drive voltage',
         describe(report.voltage_V) + ' V'] as [string, string]] : []),
       ...((report.spatial || traceFit) && report.reference_voltage_V !== undefined

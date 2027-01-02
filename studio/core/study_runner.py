@@ -768,7 +768,10 @@ class StudyRunner:
                    for time, *_ in predictors]
         try:
             if independent:
-                potential = np.linalg.solve(np.asarray(predictors)[:, 1:], np.stack(samples))
+                amplitudes = np.asarray(predictors)[:, 1:]
+                if programs := drive.get("mixed_programs"):
+                    amplitudes = amplitudes/np.array([row["scale"] for row in programs])
+                potential = np.linalg.solve(amplitudes, np.stack(samples))
                 profile = (contact_joule.independent_face_profile if dimension == "3D"
                            else contact_joule.independent_edge_profile)
                 heat = [profile(mesh, potential, row) for row in contacts]
@@ -777,7 +780,8 @@ class StudyRunner:
                 heat = [contact_joule.profile(mesh, potential, row, revolved=revolved,
                                              scheduled_edge=bool(drive) and dimension == "2D") for row in contacts]
         except (ValueError, np.linalg.LinAlgError) as error:
-            raise StudyRunError(str(error), "failed", self.workdir) from error
+            reason = str(error)
+            raise StudyRunError(reason, "failed", self.workdir, [reason]) from error
         return heat, contact_joule.potential_checksum(potential), potential.copy() if drive else None
 
     def _contact_potential(self, sif_args, mesh, step, job, total, time, revolved):
@@ -792,13 +796,15 @@ class StudyRunner:
             status, diagnostics = judge_run(rs, predictor.meta, folder, step.label)
             outputs = result_files(folder)
             if status != "converged" or len(outputs) != 1:
-                raise StudyRunError("The electrical contact predictor did not converge.", "failed", folder, diagnostics)
+                reason = "The electrical contact predictor did not return a converged potential."
+                raise StudyRunError(reason, "failed", folder, diagnostics or [reason])
             grid = pv.read(outputs[0])
             potential = grid.point_data.get("potential")
             xyz = mesh.nodes*mesh.scale
             if (potential is None or grid.points.shape != xyz.shape
                     or not np.allclose(grid.points, xyz, rtol=0, atol=1e-12*np.ptp(xyz))):
-                raise StudyRunError("The electrical contact predictor has an incompatible native mesh.", "failed", folder)
+                reason = "The electrical contact predictor has an incompatible native mesh."
+                raise StudyRunError(reason, "failed", folder, [reason])
             return np.array(potential, dtype=np.float64, copy=True)
 
     def _automatic_contact(self, sif_args, options, mesh, step, folder, sif, rs, pair, job, total):

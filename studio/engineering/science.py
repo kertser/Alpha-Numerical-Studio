@@ -4089,14 +4089,18 @@ def issues(state, model, refs=None):
         check_time_coverage(laws, end, "electrical", issue)
         if transient and resistive_heating and laws:
             from studio.core.contact_joule import (
-                independent_voltage_samples, independent_voltage_tables, prescribed_drives, scheduled_drive, voltage_pair,
+                independent_voltage_samples, independent_voltage_tables, mixed_drive_programs,
+                prescribed_drives, scheduled_drive, voltage_pair,
             )
 
             def constant_input(node, key, _):
                 return material_facts.get(node.tag, {}).get(key, {}).get("si")
 
             try:
-                independent = independent_voltage_tables(e, constant_input) if sdim in ("2D", "3D") else None
+                mixed = mixed_drive_programs(e, constant_input) if sdim in ("2D", "3D") else None
+                independent = None
+                if sdim in ("2D", "3D"):
+                    independent = [row["table"] for row in mixed] if mixed else independent_voltage_tables(e, constant_input)
                 if independent:
                     tables = {law["dependencies"][0]: law["samples"] for _, _, law in laws}
                     independent_voltage_samples(independent, tables, end)

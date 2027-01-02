@@ -1089,12 +1089,14 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                 record["source_heat_fraction"] = float(units.evaluate(pair.get("source_heat_fraction", ".5"), ctx.params))
             electrical_contacts.append(record)
     independent_tables = None
+    mixed_programs = None
     contact_drive = None
     if electrical_contacts and step.kind == "study.time" and quasi_static_time is None and ctx.sdim in (2, 3):
         currents = next((p for p in ctx.active if p.kind == "physics.ec"), None)
         if currents is not None and any(p.kind == "physics.ht" for p in ctx.active):
             from .contact_joule import (
-                independent_voltage_samples, independent_voltage_tables, scheduled_drive, voltage_pair, voltage_pair_samples,
+                independent_voltage_samples, independent_voltage_tables, mixed_drive_programs,
+                scheduled_drive, voltage_pair, voltage_pair_samples,
             )
 
             def constant_input(node, key, expression):
@@ -1102,13 +1104,20 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                 return float(value.text.removeprefix("Real ")) if value.text.startswith("Real ") else None
 
             try:
-                independent_tables = independent_voltage_tables(currents, constant_input) if not ctx.axi else None
+                if not ctx.axi:
+                    mixed_programs = mixed_drive_programs(currents, constant_input)
+                    independent_tables = ([row["table"] for row in mixed_programs] if mixed_programs
+                                          else independent_voltage_tables(currents, constant_input))
                 if independent_tables:
                     if any(name not in ctx.interp for name in independent_tables):
-                        raise ValueError("Use interpolation tables for the independently scheduled terminal potentials.")
+                        raise ValueError("Use interpolation tables for the independently scheduled electrical inputs.")
                     end = step.meta.get("seconds", 0.)*step.meta.get("outputs", 0) or None
                     samples, predictors = independent_voltage_samples(independent_tables, ctx.interp, end)
                     contact_drive = dict(tables=independent_tables, samples=samples.tolist(), predictors=predictors.tolist())
+                    if mixed_programs:
+                        for program, maximum in zip(mixed_programs, abs(samples[:, 1:]).max(axis=0), strict=True):
+                            program["scale"] = float(maximum)
+                        contact_drive["mixed_programs"] = mixed_programs
                 terminals = None if ctx.axi or independent_tables else voltage_pair(currents, constant_input)
                 drive = None if independent_tables or terminals else scheduled_drive(currents, constant_input, spatial=not ctx.axi)
             except ValueError as error:
@@ -1135,7 +1144,9 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                                                (heating.destination, 1-heating.source_fraction))):
             if independent_tables:
                 coordinates = ("joint_x", "joint_y", "joint_z")[:ctx.sdim]
-                expression = heating.flux_expression(share, side, coordinates, independent_tables)
+                excitation = ([f'{row["table"]}(t)/({row["scale"]:.17g})' for row in mixed_programs]
+                              if mixed_programs else [f"{name}(t)" for name in independent_tables])
+                expression = heating.flux_expression(share, side, coordinates, excitation)
                 variables = {symbol: f"Coordinate {i}" for i, symbol in enumerate(coordinates, 1)}
                 variables["t"] = "Time"
                 names, code = units.to_matc(ctx._inline_funcs(expression), {}, variables, ctx.matc_defs)
@@ -1263,7 +1274,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
     if axial_current_factor is not None:
         meta["axial_current_factor"] = axial_current_factor
     if contact_heat:
-        meta["contact_joule_heat"] = [heating.record() for heating in contact_heat]
+        meta["contact_joule_heat"] = [heating.record(normalized=True) if mixed_programs else heating.record()
+                                     for heating in contact_heat]
     if contact_drive:
         meta["contact_joule_drive"] = contact_drive
     if contact_ambient_radiation:

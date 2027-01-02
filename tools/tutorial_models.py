@@ -132,7 +132,10 @@ TUTORIALS = {
          "Plot Electric potential at 2 s and compare the two traces along the joint. The variation changes "
          "the current along the joint even when the average potential drop is zero.",
          "Set gradeAmplitude to 0.25 in Parameters. Recompute on the same mesh, then compare the "
-         "two archived 2 s readings and review Transient heat balance at 3 s."),
+         "two archived 2 s readings and review Transient heat balance at 3 s.",
+         "Remove Uniform electrode. In Definitions make a current-density table with 0 A/m² at 0, 2 and 4 s "
+         "and −1,250 A/m² at 3 s. Assign it as Normal Current Density on the same right edge and solve on the "
+         "existing mesh. At 3 s Left Bias is zero and the contact produces 46.875 W/m."),
         "busbar", "Intermediate", "Engineering tutorials",
     ),
     "pulsed-resistive-joint": Tutorial(

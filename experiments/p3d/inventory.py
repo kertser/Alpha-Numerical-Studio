@@ -1209,6 +1209,30 @@ def record_independent_contact_drive(rows):
             "each potential and transient heat balance. Results exports both programs, fit error and sealed evidence. "
             "General face geometries, mixed electrical conditions and temperature feedback remain open.")
 
+def record_mixed_contact_drive(rows):
+    implementation = ("studio/core/contact_joule.py", "studio/core/sif.py", "studio/core/study_runner.py",
+                      "studio/engineering/science.py", "studio/engineering/native.py", "web/src/Science.tsx",
+                      "tools/tutorial_models.py")
+    scientific = ("experiments/p3d/test_handoff.py::test_mixed_current_and_voltage_contact_programs and "
+                  "experiments/p3d/test_engineering_tutorials.py::test_graded_contact_pad_tutorial")
+    interaction = ("experiments/p3d/design-review/p3d-mixed-contact-2d.png and "
+                   "experiments/p3d/design-review/p3d-mixed-contact-3d.png")
+    for key in ("node:pair.identity", "node:physics.ec", "node:physics.ht", "node:mp.jh", "node:study.time",
+                "node:func.interp", "node:ec.pot", "feature:ec.pot", "node:ec.ncd", "feature:ec.ncd",
+                "node:results.derived", "register:P2"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys([*(row.get("implementation") or []), *implementation]))
+        row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"), interaction)))
+        row["limitation"] = (row.get("limitation") or "").replace(
+            "General face geometries, mixed electrical conditions and temperature feedback remain open.",
+            "General face geometries and temperature feedback remain open.") + (
+            " A shaped voltage and a uniform inward current-density table can independently drive a linear "
+            "planar or Cartesian spatial contact. The Laplace controls separate constant and cosine contributions, "
+            "check local applied jumps and close the transient thermal balance. The graded electrode lesson "
+            "reuses its mesh after replacing the return potential. Other multi-terminal drives remain open.")
+
+
 def record_scheduled_joule_drive(rows):
     for key in ("node:physics.ec", "node:mp.jh", "node:study.time", "node:func.interp",
                 "node:ec.pot", "feature:ec.pot", "node:ec.ncd", "feature:ec.ncd", "node:results.derived"):
@@ -5248,6 +5272,7 @@ def inventory(main, extended, baseline):
     record_tabulated_contact_capacity(ledger["rows"])
     record_graded_planar_contact_drive(ledger["rows"])
     record_independent_contact_drive(ledger["rows"])
+    record_mixed_contact_drive(ledger["rows"])
     record_finite_volume_ratio(ledger["rows"])
     record_scheduled_joule_drive(ledger["rows"])
     record_native_joule_source(ledger["rows"])
