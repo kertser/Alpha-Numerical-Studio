@@ -504,3 +504,95 @@ def test_transient_beam_wave(tmp_path):
         assert render["deformationField"] == "beam_displacement"
         assert render["source"]["field_hash"] == result["series"][-1]["source"]["field_hash"]
         print("Saved beam wave", job["run"], source["artifact"], flush=True)
+
+
+def test_dynamic_line_loads_on_separate_beam_segments(tmp_path):
+    from studio.engineering.contracts import digest
+    from studio.engineering.fields import solution_archive
+
+    length, young, density, area = .6, 70e9, 2700., 216e-6
+    speed = np.sqrt(young/density)
+    intervals = ((.15, .25, 10000.), (.35, .45, -16000.))
+    interval, outputs = 3e-6, 4
+    duration = interval*outputs
+    frequencies = (400., 1600.)
+    with Service.blank(tmp_path/"dynamic-segment-line-loads") as service:
+        a = Author(service)
+        a.edit("guided-model", dimension="1D", interfaces=["beam"], study="stationary")
+        breaks = (0, 150, 250, 350, 450, 600)
+        for start, end in zip(breaks[:-1], breaks[1:], strict=True):
+            a.insert("line", x0=f"{start}[mm]", x1=f"{end}[mm]")
+        a.prepare()
+        domains = [row["number"] for row in sorted(a.shape["entities"]["domain"], key=lambda row: row["bounds"][0])]
+        root = min(a.shape["entities"]["boundary"], key=lambda row: row["bounds"][0])["number"]
+        a.assign("material", domains, E="70[GPa]", nu=".27", rho="2700[kg/m^3]")
+        a.assign("beam.section", A="216[mm^2]", I2="2592[mm^4]", I3="5832[mm^4]",
+                 J="5000[mm^4]", kappa="5/6", nx="0", ny="1", nz="0")
+        a.assign("beam.fixed", [root])
+        loads = []
+        for domain, (_, _, peak) in zip(domains[1::2], intervals, strict=True):
+            loads.append(a.assign("beam.line_load", [domain], qx=f"{peak:g}[N/m]", qy="0", qz="0"))
+        a.size("1[mm]")
+        view = a.science()
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        study = view["study"]
+        a.edit("change-study", study=study, kind="freq")
+        a.edit("configure-frequency", study=study, frequencies=[f"{value:g}[Hz]" for value in frequencies])
+        assert not a.science()["diagnostics"]
+        harmonic = run_job(a, "compute", study=study, mesh=mesh["run"])
+
+        a.edit("change-study", study=study, kind="time")
+        a.edit("configure-dynamics", study=study, interval="3[us]", outputs=outputs, substeps=12)
+        for i, (node, domain, (_, _, peak)) in enumerate(zip(loads, domains[1::2], intervals, strict=True), 1):
+            name = f"loadRamp{i}"
+            a.edit("define", kind="func.interp", name=name, argument="time", argument_unit="s",
+                   output_unit="N/m", table=[dict(x="0[s]", y="0[N/m]"),
+                                            dict(x="12[us]", y=f"{peak:g}[N/m]")])
+            a.edit("assign", node=node, kind="beam.line_load", build=a.shape["build"], numbers=[domain],
+                   fields=dict(qx=f"{name}(t)", qy="0", qz="0"))
+        assert not a.science()["diagnostics"], a.science()["diagnostics"]
+        transient = run_job(a, "compute", study=study, mesh=mesh["run"])
+
+        by_case = ((harmonic, "frequency_Hz", frequencies), (transient, "time_s", interval*np.arange(1, outputs+1)))
+        for job, coordinate, values in by_case:
+            result = a.call("run", run=job["run"])["result"]
+            assert result["convergence"] == "converged"
+            source = result["source"]
+            assert source["mesh_hash"] == mesh["result"]["artifact"]
+            blob = service.artifact(dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"]))
+            with solution_archive(blob, source) as sol:
+                x = sol.topo.nodes[:, 0]*sol.scale
+                for frame, (saved, value) in enumerate(zip(result["series"], values, strict=True)):
+                    np.testing.assert_allclose(saved["source"]["quantity"][coordinate], value)
+                    raw = sol.arrays(frame)
+                    expected = np.zeros_like(x)
+                    if coordinate == "frequency_Hz":
+                        k = 2*np.pi*value/speed
+                        for left, right, peak in intervals:
+                            # Axial Green function with zero displacement at the clamp and zero free-end force.
+                            split = np.clip(x, left, right)
+                            force_left = np.cos(k*(length-x))*(np.cos(k*left)-np.cos(k*split))
+                            force_right = np.sin(k*x)*(np.sin(k*(length-split))-np.sin(k*(length-right)))
+                            expected += peak*(force_left+force_right)/(young*area*k*k*np.cos(k*length))
+                        native = np.column_stack((raw["u"], raw["u im"]))
+                        field_name = "beam_displacement_phasor"
+                        tolerances = dict(rtol=5e-4, atol=2e-10)
+                    else:
+                        # D'Alembert integral of a linear ramp over each loaded interval before end reflections.
+                        for left, right, peak in intervals:
+                            distances = np.subtract([left, right], x[:, None])
+                            primitive = np.sign(distances)*(value**3-np.maximum(value-abs(distances)/speed, 0.)**3)
+                            expected += peak*np.diff(primitive, axis=1)[:, 0]/(12*duration*density*area)
+                        native = raw["u"]
+                        field_name = "beam_displacement"
+                        tolerances = dict(rtol=.005, atol=1.5e-9)
+                    np.testing.assert_allclose(native[:, 0], expected, **tolerances)
+                    assert not native[:, 1:].any() and not raw["theta"].any()
+                    field = next(item for item in saved["fields"] if item["name"] == field_name)
+                    assert field["hash"] == digest(native.astype("<f8").tobytes())
+                    print("Segment line load", job["run"], coordinate, value,
+                          float(max(abs(native[:, 0]-expected))), flush=True)
+        schedules = transient["result"]["load_schedules"]
+        assert {row["table"]: (row["entities"], row["samples"][-1][1]) for row in schedules} == {
+            "loadRamp1": ([domains[1]], 10000.), "loadRamp2": ([domains[3]], -16000.),
+        }

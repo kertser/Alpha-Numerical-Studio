@@ -3674,16 +3674,12 @@ def issues(state, model, refs=None):
         fixed = [i for n in active if n.kind == "beam.fixed" for i in n.selection.entities]
         loaded = [i for n in active if n.kind == "beam.tip" for i in n.selection.entities]
         distributed = [n for n in active if n.kind == "beam.line_load" and n.selection.entities]
-        expected_domains = {item["number"] for item in scope["entities"]["domain"]}
         assigned = set()
         for node in distributed:
             domains = set(node.selection.entities)
             if domains & assigned:
                 issue("Assign each loaded segment to one Distributed Line Load. Combine force components in that feature.",
                       "beam-line-load-overlap", node=node, field="selection")
-            if (harmonic or transient) and domains != expected_domains:
-                issue("Select all segments for a frequency-domain or time-dependent line load.",
-                      "beam-dynamic-line-load-scope", node=node, field="selection")
             assigned.update(domains)
         outer = {vertex["number"] for vertex in ends}
         if len(fixed) != 1 or ends and not set(fixed) <= outer:

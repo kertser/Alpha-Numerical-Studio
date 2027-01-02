@@ -2297,6 +2297,22 @@ def record_beam_segment_loads(rows):
                              "Dynamic segment loads and continuous spatial variation remain open.").strip()
 
 
+def record_dynamic_beam_segment_loads(rows):
+    scientific = "experiments/p3d/test_beam.py::test_dynamic_line_loads_on_separate_beam_segments"
+    interaction = ("experiments/p3d/design-review/p3d-dynamic-segment-schedules.png and "
+                   "experiments/p3d/design-review/p3d-dynamic-segment-profile.png")
+    for key in ("node:beam.line_load", "feature:beam.line_load", "node:physics.beam",
+                "node:study.freq", "node:study.time", "node:results.derived", "register:P3"):
+        row = rows[key]
+        row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"), interaction)))
+        row["limitation"] = (row.get("limitation") or "").replace(
+            "Dynamic segment loads and continuous spatial variation remain open.", "Continuous spatial variation remains open.")
+        row["limitation"] += (" Separate straight beam segments carry their own harmonic and transient axial "
+                              "force density in the native qualification. Archived time tables retain domain "
+                              "assignments. Dynamic section resultants and general frames remain open.")
+
+
 def record_offset_sensor_arm(rows):
     for key in ("file:tools/dev_manager.py", "node:geom.line", "node:physics.beam", "node:beam.tip", "node:results.derived"):
         row = rows[key]
@@ -4865,6 +4881,7 @@ def inventory(main, extended, baseline):
     record_beam_section_resultants(ledger["rows"])
     record_piecewise_beam(ledger["rows"])
     record_beam_segment_loads(ledger["rows"])
+    record_dynamic_beam_segment_loads(ledger["rows"])
     record_offset_sensor_arm(ledger["rows"])
     record_sensor_rail_lesson(ledger["rows"])
     record_cylindrical_shell(ledger["rows"])
