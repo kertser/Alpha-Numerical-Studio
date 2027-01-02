@@ -1146,11 +1146,14 @@ def check_current_driven_joint(project, run, spatial):
                       bulk["generated"], outward, rate, flush=True)
 
 
-@pytest.mark.parametrize("dimension,external_heat,tabulated", [
-    ("2D", False, False), ("3D", False, False), ("2D", True, False), ("3D", True, False),
-    ("2D", True, True), ("3D", False, True),
-], ids=["2D", "3D", "2D-external-heat", "3D-external-heat", "2D-tabulated-capacity", "3D-tabulated-capacity"])
-def test_two_terminal_transient_contact_joule_heating(tmp_path, dimension, external_heat, tabulated):
+@pytest.mark.parametrize("dimension,external_heat,tabulated,radiation", [
+    ("2D", False, False, False), ("3D", False, False, False),
+    ("2D", True, False, False), ("3D", True, False, False),
+    ("2D", True, True, False), ("3D", False, True, False),
+    ("2D", True, True, True), ("3D", True, False, True),
+], ids=["2D", "3D", "2D-external-heat", "3D-external-heat", "2D-tabulated-capacity", "3D-tabulated-capacity",
+        "2D-radiative-capacity", "3D-radiative"])
+def test_two_terminal_transient_contact_joule_heating(tmp_path, dimension, external_heat, tabulated, radiation):
     import numpy as np
     from studio.engineering import quadrature
     from studio.engineering.fields import solution_archive
@@ -1167,6 +1170,7 @@ def test_two_terminal_transient_contact_joule_heating(tmp_path, dimension, exter
     coefficient = (25., 30., 35., 40., 50.)
     ambient = (300., 296., 297., 298., 304.)
     source_power_density = (0., 5000., -4000., 6000., 10000.)
+    emissivity = (0., .5, .55, .75, .6)
     with Service.blank(project) as service:
         a = Author(service)
         a.edit("component", dimension=dimension)
@@ -1195,7 +1199,8 @@ def test_two_terminal_transient_contact_joule_heating(tmp_path, dimension, exter
                                for y in (0., .012))
             assert len(cool) == len(heat_faces) == 2
             for name, unit, samples in (
-                ("wallPulse", "W/m^2", wall_flux), ("film", "W/(m^2*K)", coefficient),
+                ("wallPulse", "W/m^2", wall_flux),
+                ("emissivity", "1", emissivity) if radiation else ("film", "W/(m^2*K)", coefficient),
                 ("airTemperature", "K", ambient), ("heaterCore", "W/m^3", source_power_density),
             ):
                 a.edit("define", kind="func.interp", name=name, argument="time", argument_unit="s",
@@ -1203,8 +1208,11 @@ def test_two_terminal_transient_contact_joule_heating(tmp_path, dimension, exter
                                                 for time, value in enumerate(samples)])
             a.edit("assign", kind="ht.heatflux", build=a.shape["build"], numbers=heat_faces,
                    variant="general", fields=dict(q0="wallPulse(t)"))
-            a.edit("assign", kind="ht.heatflux", build=a.shape["build"], numbers=cool,
-                   variant="convective", fields=dict(h="film(t)", Text="airTemperature(t)"))
+            if radiation:
+                a.assign("ht.radiation", cool, eps="emissivity(t)", Tamb="airTemperature(t)")
+            else:
+                a.edit("assign", kind="ht.heatflux", build=a.shape["build"], numbers=cool,
+                       variant="convective", fields=dict(h="film(t)", Text="airTemperature(t)"))
             a.assign("ht.source", [domains[0]["number"]], Q0="heaterCore(t)")
         a.assign("ht.init", T0="300[K]")
         pair, = (row["node"] for row in a.snap["nodes"] if row["kind"] == "pair.identity")
@@ -1280,19 +1288,32 @@ def test_two_terminal_transient_contact_joule_heating(tmp_path, dimension, exter
                 else:
                     rate = enthalpy_rate
                 temperature_outward = frame["thermal_reaction"]["outward_"+suffix]
-                outward, volumetric, inward, convective = temperature_outward, 0., 0., 0.
+                outward, volumetric, inward, convective, radiative = temperature_outward, 0., 0., 0., 0.
                 if external_heat:
                     inward = wall_flux[i+1]*.024*(.008 if spatial else 1.)
                     difference = native["temperature"]-ambient[i+1]
                     film_integral, area_cool = quadrature.integrate(xyz, cool_groups, difference, False)
                     assert area_cool == pytest.approx(.024*(.008 if spatial else 1.))
-                    convective = coefficient[i+1]*film_integral
-                    overlap = sum(float(np.sum(measure*(prescribed[ids] @ shape.T)*(difference[ids] @ shape.T)))
-                                  for ids, measure, shape in quadrature.weighted_basis(xyz, cool_groups, False))
-                    shared = coefficient[i+1]*overlap-wall_flux[i+1]*heated_overlap
+                    shared = -wall_flux[i+1]*heated_overlap
+                    if radiation:
+                        for ids, measure, basis in quadrature.weighted_basis(xyz, cool_groups, False,
+                                                                           native_boundary=True):
+                            surface = current_temperature[ids]
+                            # Newton boundary residual at the native surface quadrature points.
+                            temperature_q = surface @ basis.T
+                            correction = (surface**3 @ basis.T)*4*temperature_q - 3*(surface**4 @ basis.T)
+                            power = measure*emissivity[i+1]*5.670374419e-8*(correction-ambient[i+1]**4)
+                            radiative += float(power.sum())
+                            shared += float(np.sum(power*(prescribed[ids] @ basis.T)))
+                        assert radiative < 0. if i == 3 else radiative > 0.
+                    else:
+                        convective = coefficient[i+1]*film_integral
+                        overlap = sum(float(np.sum(measure*(prescribed[ids] @ shape.T)*(difference[ids] @ shape.T)))
+                                      for ids, measure, shape in quadrature.weighted_basis(xyz, cool_groups, False))
+                        shared += coefficient[i+1]*overlap
                     temperature_outward -= shared
                     volumetric = source_power_density[i+1]*.008*area
-                    outward = temperature_outward+convective-inward
+                    outward = temperature_outward+convective+radiative-inward
                 assert bulk["generated"]+heat["total_"+suffix]+volumetric == pytest.approx(outward+rate, abs=1e-8)
                 energy = frame["contact_thermal_energy"]
                 assert energy["reference_time_s"] == 1. and energy["bdf"] == 2 and energy["substeps"] == 1
@@ -1313,6 +1334,8 @@ def test_two_terminal_transient_contact_joule_heating(tmp_path, dimension, exter
                         assert energy["balance"]["temperature_outward"] == pytest.approx(temperature_outward, abs=1e-12)
                         assert energy["balance"]["prescribed_inward"] == pytest.approx(inward, abs=1e-12)
                         assert energy["balance"]["convective_outward"] == pytest.approx(convective, abs=1e-12)
+                        if radiation:
+                            assert energy["balance"]["radiative_outward"] == pytest.approx(radiative, abs=1e-12)
                         assert energy["balance"]["shared_surface_outward"] == pytest.approx(shared, abs=1e-12)
                     assert energy["balance"]["contact_joule"] == heat["total_"+suffix]
                     assert energy["balance"]["bulk_joule"] == bulk["generated"]

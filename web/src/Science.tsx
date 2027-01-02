@@ -422,7 +422,7 @@ type ContactThermalEnergyReport = {
   enthalpy_rate?: number | null
   balance?: {
     outward: number; bulk_joule: number; contact_joule: number; volumetric: number; residual: number
-    temperature_outward?: number; prescribed_inward?: number; convective_outward?: number; shared_surface_outward?: number
+    temperature_outward?: number; prescribed_inward?: number; convective_outward?: number; radiative_outward?: number; shared_surface_outward?: number
   }
 }
 type RadiationSurface = { label: string; boundaries: number[]; emissivity: number; area_m2: number; mean_temperature_K: number }
@@ -4894,13 +4894,14 @@ function ContactThermalEnergy({ report, source, series, format }: {
   const power = (value: number) => format(value) + ' ' + report.power_unit
   const separateBoundaryTerms = history.some(({sample}) => sample.balance?.prescribed_inward !== undefined)
   const tabulated = report.storage_method === 'tabulated_heat_capacity'
+  const radiation = history.some(({sample}) => sample.balance?.radiative_outward !== undefined)
   function exportEnergy() {
     const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'time_s', 'reference_time_s',
       'temperature_sha256', 'stored_heat', 'energy_unit', 'storage_rate', 'power_unit',
       'bulk_joule', 'contact_joule', 'volumetric', 'outward', 'residual', 'bdf_order', 'substeps',
       ...(tabulated ? ['storage_method', 'enthalpy_rate'] : []),
       ...(separateBoundaryTerms ? ['temperature_outward', 'prescribed_inward', 'convective_outward',
-        'shared_surface_outward'] : [])]
+        'shared_surface_outward'] : []), ...(radiation ? ['radiative_outward'] : [])]
     const rows = history.map(({time, sample}) => [
       source.run, source.revision, source.artifact, source.mesh_hash, time, sample.reference_time_s,
       sample.temperature_sha256, sample.stored, sample.energy_unit, sample.storage_rate, sample.power_unit,
@@ -4909,6 +4910,7 @@ function ContactThermalEnergy({ report, source, series, format }: {
       ...(tabulated ? [sample.storage_method, sample.enthalpy_rate] : []),
       ...(separateBoundaryTerms ? [sample.balance?.temperature_outward, sample.balance?.prescribed_inward,
         sample.balance?.convective_outward, sample.balance?.shared_surface_outward] : []),
+      ...(radiation ? [sample.balance?.radiative_outward] : []),
     ])
     const csv = [columns, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
     download(new Blob([csv], {type: 'text/csv'}), source.run + '-transient-heat-balance.csv')
@@ -4927,6 +4929,9 @@ function ContactThermalEnergy({ report, source, series, format }: {
           ['Prescribed temperature · outward', power(report.balance.temperature_outward)],
           ['Prescribed flux · inward', power(report.balance.prescribed_inward!)],
           ['Convection · outward', power(report.balance.convective_outward!)],
+        ]),
+        ...(report.balance.radiative_outward === undefined ? [] : [
+          ['Radiation · outward', power(report.balance.radiative_outward)],
         ]),
         ['Net outward heat', power(report.balance.outward)],
         ['Balance residual', power(report.balance.residual)],

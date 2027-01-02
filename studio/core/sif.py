@@ -1170,6 +1170,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                 bc[boundary]["Heat Flux"] = flux
     meta_pairs = [{"pair": t, "source": s_, "destination": d_} for t, s_, d_ in pair_names]
 
+    contact_ambient_radiation = (bool(contact_heat) and step.kind == "study.time"
+                                 and any(values.get("Radiation") == "Idealized" for values in bc.values()))
     # ---- solvers (species transport last: it reads the flow velocity and the electrolyte potential's gradient)
     solvers: list[SolverEntry] = []
     coupling_min = 0            # a solver may demand more coupling iterations than the study default
@@ -1187,6 +1189,9 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
         pd = physics_def(ph.kind)
         for s in pd.solvers(ph, ctx):
             post = bool(s.pop("__post__", False))
+            if contact_ambient_radiation and ph.kind == "physics.ht" and not post:
+                # Recovery uses the same linearized boundary mass and load at every archived time.
+                s["Nonlinear System Newton After Iterations"] = 0
             circ = s.pop("__circuit__", None)
             sdoms = s.pop("__domains__", None)
             coupling_min = max(coupling_min, int(s.pop("__coupling_min__", 0)))
@@ -1261,6 +1266,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
         meta["contact_joule_heat"] = [heating.record() for heating in contact_heat]
     if contact_drive:
         meta["contact_joule_drive"] = contact_drive
+    if contact_ambient_radiation:
+        meta["contact_ambient_radiation"] = "newton"
     if mechanical_contacts:
         meta["mechanical_contacts"] = mechanical_contacts
     analysis = str(step.get("analysis", "modal") or "modal") if eigen else "modal"

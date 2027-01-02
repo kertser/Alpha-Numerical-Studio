@@ -1086,19 +1086,22 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                             bulk_reaction = entry.get("thermal_reaction", {}).get("outward_"+power_suffix, 0.)
                             volume_power = math.fsum(measure*thermal.prescribed_heat_value(law, times[i])
                                                      for measure, law in volume_sources)
-                            inward, convective, shared = thermal.contact_surface_heat(boundary_conditions, temperature, times[i])
+                            inward, convective, radiative, shared = thermal.contact_surface_heat(
+                                sol, boundary_conditions, prescribed_nodes, temperature, times[i])
                             # Native loads use the bulk equations. At prescribed-temperature nodes subtract
                             # the contribution of adjacent flux faces assembled with the same test functions.
                             temperature_outward = bulk_reaction-shared
-                            outward = temperature_outward+convective-inward
+                            outward = temperature_outward+convective+radiative-inward
                             bulk = entry["bulk_joule_heat"]["generated"]
                             joint = report["total_"+power_suffix]
                             balance = dict(outward=outward, bulk_joule=bulk, contact_joule=joint,
                                            volumetric=volume_power, residual=bulk+joint+volume_power-outward-rate)
-                            if boundary_conditions:
+                            if any(boundary_conditions):
                                 balance.update(temperature_outward=temperature_outward,
                                                prescribed_inward=inward, convective_outward=convective,
                                                shared_surface_outward=shared)
+                            if boundary_conditions[1]:
+                                balance["radiative_outward"] = radiative
                             energy["balance"] = balance
                         entry["contact_thermal_energy"] = energy
                 if induction:

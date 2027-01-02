@@ -364,15 +364,21 @@ def contact_boundary_conditions(model, inputs, sol, prescribed_nodes):
 
     xyz = sol.topo.nodes*sol.scale
     revolved = bool(sol.meta.get("axi"))
-    conditions = []
+    conditions, ambient_radiation = [], []
     for node in model.component.child("physics.ht").children:
         if not node.enabled or not node.meta.get("assignment"):
             continue
-        if node.kind in ("ht.radiation", "ht.enclosure"):
+        if node.kind == "ht.enclosure":
             return None
-        if node.kind != "ht.heatflux":
+        radiating = node.kind == "ht.radiation"
+        if radiating:
+            if sol.meta.get("contact_ambient_radiation") != "newton":
+                return None
+            keys = ("eps", "Tamb")
+        elif node.kind == "ht.heatflux":
+            keys = ("h", "Text") if node.get("type") == "convective" else ("q0",)
+        else:
             continue
-        keys = ("h", "Text") if node.get("type") == "convective" else ("q0",)
         laws = [inputs.get(node.tag, {}).get(key, {}) for key in keys]
         if any("si" not in law and law.get("variable") != "t" for law in laws):
             return None
@@ -380,6 +386,11 @@ def contact_boundary_conditions(model, inputs, sol, prescribed_nodes):
         if any(not face for face in faces):
             return None
         groups = [group for face in faces for group in face]
+        if radiating:
+            if not quadrature.simplex_groups(groups):
+                return None
+            ambient_radiation.append((groups, laws))
+            continue
         integrated = quadrature.nodal_weights(xyz, groups, revolved)
         if integrated is None:
             return None
@@ -392,11 +403,34 @@ def contact_boundary_conditions(model, inputs, sol, prescribed_nodes):
             return None
         nodes = np.flatnonzero((weights != 0.) | (shared != 0.))
         conditions.append((nodes, weights[nodes], shared[nodes], area, shared_area, laws))
-    return conditions
+    return conditions, ambient_radiation
 
 
-def contact_surface_heat(conditions, temperature, time):
+def _contact_radiative_flux(sol, boundaries, prescribed_nodes, temperature, time):
+    from studio.core.sif import SIGMA_SB
+    from . import quadrature
+
+    xyz = sol.topo.nodes*sol.scale
+    revolved = bool(sol.meta.get("axi"))
+    outward = shared = 0.
+    for groups, laws in boundaries:
+        emissivity, ambient = (prescribed_heat_value(law, time) for law in laws)
+        for ids, measure, basis in quadrature.weighted_basis(xyz, groups, revolved, native_boundary=True):
+            nodal = temperature[ids]
+            coefficient = 4*(nodal**3 @ basis.T)
+            source = 3*(nodal**4 @ basis.T)+ambient**4
+            flux = emissivity*SIGMA_SB*(coefficient*(nodal @ basis.T)-source)
+            weighted = measure*flux
+            outward += float(weighted.sum())
+            if prescribed_nodes is not None:
+                shared += float(np.sum(weighted*(prescribed_nodes[ids] @ basis.T)))
+    require(np.isfinite([outward, shared]).all(), "contact-radiation-balance")
+    return outward, shared
+
+
+def contact_surface_heat(sol, boundary_conditions, prescribed_nodes, temperature, time):
     inward = convective = shared_outward = 0.
+    conditions, ambient_radiation = boundary_conditions
     for nodes, weights, shared, area, shared_area, laws in conditions:
         if len(laws) == 1:
             flux = prescribed_heat_value(laws[0], time)
@@ -407,7 +441,9 @@ def contact_surface_heat(conditions, temperature, time):
             difference = temperature[nodes]-ambient
             convective += h*float(weights @ difference)
             shared_outward += h*float(shared @ difference)
-    return inward, convective, shared_outward
+    radiation, shared_radiation = (_contact_radiative_flux(sol, ambient_radiation, prescribed_nodes, temperature, time)
+                                   if ambient_radiation else (0., 0.))
+    return inward, convective, radiation, shared_outward+shared_radiation
 
 
 def archived_bdf_rate(values, seconds, order, substeps):

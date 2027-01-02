@@ -1104,6 +1104,28 @@ def record_transient_spatial_contact_heat(rows):
 
 
 
+def record_contact_ambient_radiation(rows):
+    scientific = ("experiments/p3d/test_handoff.py::test_two_terminal_transient_contact_joule_heating"
+                  "[2D-radiative-capacity] and experiments/p3d/test_handoff.py::"
+                  "test_two_terminal_transient_contact_joule_heating[3D-radiative]")
+    modules = ["studio/core/sif.py", "studio/engineering/quadrature.py", "studio/engineering/thermal.py",
+               "studio/engineering/native.py", "web/src/Science.tsx"]
+    for key in ("node:ht.radiation", "feature:ht.radiation", "node:physics.ht", "node:pair.identity",
+                "node:mp.jh", "node:study.time", "node:results.derived", "register:P2"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + modules))
+        row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"),
+            "experiments/p3d/design-review/p3d-contact-radiation-0.png",
+            "experiments/p3d/design-review/p3d-contact-radiation-1.png")))
+        row["limitation"] = (row.get("limitation") or "") + (
+            " Ambient radiation contributes signed outward heat in the transient planar and 3D resistive "
+            "contact balance. The recovery uses Elmer's Newton boundary assembly and native quadrature, "
+            "corrects the shared prescribed-temperature degrees of freedom and keeps exact evidence in CSV. "
+            "The planar control includes tabulated heat capacity. Surface-to-surface exchange remains open.")
+
+
+
 def record_tabulated_contact_capacity(rows):
     scientific = ("experiments/p3d/test_handoff.py::test_two_terminal_transient_contact_joule_heating"
                   "[2D-tabulated-capacity, 3D-tabulated-capacity]")
@@ -5183,6 +5205,7 @@ def inventory(main, extended, baseline):
     record_two_terminal_contact_heat(ledger["rows"])
     record_contact_transient_energy(ledger["rows"])
     record_contact_external_heat_balance(ledger["rows"])
+    record_contact_ambient_radiation(ledger["rows"])
     record_graded_transient_contact_heat(ledger["rows"])
     record_tabulated_contact_capacity(ledger["rows"])
     record_graded_planar_contact_drive(ledger["rows"])

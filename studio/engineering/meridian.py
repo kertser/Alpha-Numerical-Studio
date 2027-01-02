@@ -270,8 +270,9 @@ def port_history(spec, result):
     return report
 
 
-def edge_rule(quadratic):
-    t, w = np.polynomial.legendre.leggauss(5 if quadratic else 2)
+def edge_rule(quadratic, *, native_boundary=False):
+    order = (3 if native_boundary else 5) if quadratic else 2
+    t, w = np.polynomial.legendre.leggauss(order)
     t, w = (t+1)/2, w/2
     if quadratic:
         shape = np.column_stack(((1-t)*(1-2*t), t*(2*t-1), 4*t*(1-t)))

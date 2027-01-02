@@ -20,7 +20,15 @@ def triangle_reference(quadratic):
     return weights, basis, grad
 
 
-def face_rule(quadratic):
+def face_rule(quadratic, *, native_boundary=False):
+    if native_boundary:
+        # Elmer's surface integration uses the symmetric 3- or 6-point rule.
+        groups = ((.816847572980459, .091576213509771, .109951743655322),
+                  (.108103018168070, .445948490915965, .223381589678011)) if quadratic else ((2/3, 1/6, 1/3),)
+        basis = np.concatenate([b+(a-b)*np.eye(3) for a, b, _ in groups])
+        weights = np.repeat([w/2 for _, _, w in groups], 3)
+        grad = np.array([[-1., -1.], [1., 0.], [0., 1.]])
+        return basis_rule(weights, basis, grad, quadratic, PAIRS[:3])
     return basis_rule(*triangle_reference(quadratic), quadratic, PAIRS[:3])
 
 
@@ -264,14 +272,17 @@ def simplex_groups(groups):
     return bool(groups) and all(kind in (1, 2, 4, 8, 9, 11) for kind, _ in groups)
 
 
-def weighted_basis(xyz, groups, revolved, *, product=False, native_mass=False):
+def weighted_basis(xyz, groups, revolved, *, product=False, native_mass=False, native_boundary=False):
     """Native shape functions and physical quadrature measures, in bounded batches."""
     for kind, cells in groups:
         line = kind in (1, 8)
         if kind == 11:
             weights, shape, grad = tetrahedron_rule(native_mass=native_mass)
         elif kind != 4:
-            weights, shape, grad = edge_rule(kind == 8) if line else face_rule(kind == 9)
+            if line:
+                weights, shape, grad = edge_rule(kind == 8, native_boundary=native_boundary)
+            else:
+                weights, shape, grad = face_rule(kind == 9, native_boundary=native_boundary)
         batch = 512 if kind == 11 else 2048
         for start in range(0, len(cells), batch):
             ids = cells[start:start+batch]
