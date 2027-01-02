@@ -172,3 +172,123 @@ def test_close_stuck_mesh_force_terminate_and_retry(tmp_path, monkeypatch):
 
 if __name__ == "__main__":
     blocked(Path(sys.argv[1]), sys.argv[2])
+
+
+def test_terminate_stalled_foundation_mpi_and_retry(tmp_path, monkeypatch):
+    """Drain both ranks after closing the Workbench, then retry its exact intent."""
+    import signal
+
+    from studio.engineering import foam
+    from studio.engineering.contracts import decode
+
+    if "13" not in foam.choices():
+        pytest.skip("OpenFOAM Foundation 13 is not installed")
+    project_dir = tmp_path/"projects"
+    project_dir.mkdir(mode=0o700)
+    monkeypatch.setattr(dev_host, "HOME", tmp_path)
+    monkeypatch.setattr(jobs, "STOP_GRACE_SECONDS", 1.5)
+    monkeypatch.setenv("ALPHA_NUMERICAL_UPDATE_ACTIVITY", str(tmp_path/"updates"))
+    with Service.blank(project_dir/"Heat") as service:
+        heat = Author(service)
+        heat.heat()
+        scope = heat.science()["component"]
+        heat_project = service.project
+
+    flow = project_dir/"Flow"
+    with Service.blank(flow) as service:
+        a = Author(service)
+        a.edit("component", dimension="3D")
+        a.insert("block", w="80[mm]", d="10[mm]", h="10[mm]")
+        a.prepare()
+        a.interface("spf")
+        a.interface("time")
+        a.assign("material", [1], rho="1000[kg/m^3]", mu="1e-3[Pa*s]")
+        for x, kind, fields in ((0., "spf.inlet", dict(U0=".002[m/s]")), (.08, "spf.outlet", dict(p0="0[Pa]"))):
+            faces = [row["number"] for row in a.shape["entities"]["boundary"]
+                     if max(abs(row["bounds"][i]-x) for i in (0, 3)) < 1e-9]
+            a.assign(kind, faces, **fields)
+        study = a.science()["study"]
+        a.edit("flow-backend", study=study, backend="openfoam", version="13", processes=2, cell_size_m=.0025)
+        a.edit("configure-time", study=study, interval=".2[s]", outputs=3, substeps=16, bdf="1")
+        assert not a.science()["diagnostics"]
+        receipt = a.call("solve-foam", base=a.base, key=uid(), study=study)
+        address = dict(project="Flow", expected=service.project, run=receipt["run"], attempt=receipt["attempt"])
+
+    def request(action, **values):
+        return dev_host.manage_jobs(dict(action=action, **address, **values))
+
+    def view(run):
+        return next(row for row in dev_host.manage_jobs(dict(action="jobs")) if row["run"] == run)
+
+    def tree():
+        with transaction(flow, write=False) as db:
+            row = jobs.get(db, receipt["run"])
+            assert row["status"] in jobs.ACTIVE, (row["status"], decode(row["progress"]))
+            guardian = jobs.supervision(db, receipt["run"])
+            if not jobs.supervisor_alive(guardian):
+                return None
+            supervisor = psutil.Process(decode(guardian["identity"])["pid"])
+        children = supervisor.children(recursive=True)
+        ranks = []
+        for child in children:
+            try:
+                args = child.cmdline()
+            except psutil.NoSuchProcess:
+                continue
+            if args and Path(args[0]).name == "foamRun" and "-parallel" in args:
+                ranks.append(child)
+        if len(ranks) == 2:
+            return supervisor, children, ranks
+        return None
+
+    frozen = []
+    try:
+        supervisor, children, ranks = until(tree, timeout=45)
+        # Model an unresponsive native MPI job with the real launcher, ranks and
+        # worker still in its attempt tree. The independent supervisor stays live.
+        for child in children:
+            try:
+                fd = os.pidfd_open(child.pid)
+                try:
+                    if child.is_running() and supervisor in child.parents():
+                        signal.pidfd_send_signal(fd, signal.SIGSTOP)
+                        frozen.append(child)
+                finally:
+                    os.close(fd)
+            except (ProcessLookupError, psutil.NoSuchProcess):
+                continue
+        assert all(rank in frozen for rank in ranks)
+        with Service(project_dir/"Heat") as service:
+            a = Author(service)
+            other = a.call("generate-mesh", base=a.base, key=uid(), component=scope)
+            assert service.project == heat_project
+        request("stop-job")
+        until(lambda: view(receipt["run"])["supervision"]["state"] == "stop-timed-out")
+        request("force-job")
+        until(lambda: view(receipt["run"])["status"] == "terminated")
+        assert not any(rank.is_running() for rank in ranks)
+        assert all(not process.is_running() for process in frozen)
+        with transaction(flow, write=False) as db:
+            stopped = jobs.get(db, receipt["run"])
+            assert stopped["artifact"] is None and stopped["seal"] is None
+        until(lambda: view(other["run"])["status"] == "completed")
+        retried = request("retry-job", base=receipt["revision"], key=uid())
+        assert retried["revision"] == receipt["revision"]
+        with Service(flow) as service:
+            a = Author(service)
+            until(lambda: a.call("run", run=retried["run"])["status"] == "completed", timeout=90)
+            replay = a.call("run", run=retried["run"])
+            result = replay["result"]
+            assert replay["intent"]["retry_of"] == receipt["run"]
+            assert result["environment"]["processes"] == 2
+            assert result["foam"]["mesh_check"]["status"] == "passed"
+            assert [frame["source"]["quantity"]["time_s"] for frame in result["series"]] == pytest.approx([.2, .4, .6])
+            source = result["source"]
+            assert service.artifact(dict(version=1, project=service.project, run=retried["run"], artifact=source["artifact"]))
+            print("Foundation MPI stop and retry", receipt["run"], retried["run"], other["run"], flush=True)
+    finally:
+        for process in frozen:
+            try:
+                process.resume()
+            except psutil.NoSuchProcess:
+                pass

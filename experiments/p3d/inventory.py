@@ -180,6 +180,23 @@ def record_workbench_backlog(rows):
 
 
 
+def record_native_mpi_recovery(rows):
+    scientific = "experiments/p3d/test_job_supervision.py::test_terminate_stalled_foundation_mpi_and_retry"
+    for key in ("file:tools/dev_manager.py", "file:tools/dev_host.py"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + [
+            "tools/dev_host.py", "studio/engineering/jobs.py", "studio/engineering/job_supervisor.py"]))
+        row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"), scientific)))
+        earlier = (row.get("limitation") or "").replace("Physical Windows/SSH and MPI acceptance remain open.",
+                                                       "Physical Windows/SSH acceptance remains open.")
+        row["limitation"] = earlier + (
+            " The real local Foundation 13 MPI replay stops and force-terminates the verified two-rank tree "
+            "through Manager after project closure. A separate mesh completes, and Retry seals three frames "
+            "from the original revision in a new two-rank run. The test induces an owned native stall.")
+
+
+
 def record_archived_reports(rows):
     for key, paths, tests, image in (
         ("register:M3", ["studio/engineering/cell_results.py", "web/src/CellEvaluation.tsx"],
@@ -4830,6 +4847,7 @@ def inventory(main, extended, baseline):
     record_completion_work(ledger["rows"])
     record_workbench_backlog(ledger["rows"])
     record_archived_reports(ledger["rows"])
+    record_native_mpi_recovery(ledger["rows"])
     record_integration(ledger["rows"])
     record_playback(ledger["rows"])
     record_conforming_electrical(ledger["rows"])
