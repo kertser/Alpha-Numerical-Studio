@@ -1,4 +1,4 @@
-"""Select one Coulomb state on a coincident, small-sliding mortar interface."""
+"""Select one Coulomb state on a matching, small-sliding mortar interface."""
 from itertools import product
 
 import numpy as np

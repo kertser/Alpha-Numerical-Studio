@@ -3135,9 +3135,6 @@ def issues(state, model, refs=None):
                               "structural-contact-normal", node=model.by_tag(tag))
                 pair = model.by_tag(tag)
                 if pair and pair.get("tangential_contact") in ("sticking", "coulomb"):
-                    if scope.get("mechanical_clearance_m"):
-                        issue("Use coincident boundaries for sticking contact.",
-                              "sticking-contact-clearance", node=pair, field="tangential_contact")
                     if int(study.get("np", 1) or 1) != 1 and sdim == "2D":
                         issue("Use one Elmer process for sticking contact.", "sticking-contact-serial", node=study)
                     if pair.get("tangential_contact") == "coulomb" and not units.evaluate(

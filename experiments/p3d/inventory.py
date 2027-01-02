@@ -1442,6 +1442,18 @@ def record_automatic_coulomb_contact(rows):
                               "kinetic coefficients, reattachment and contact history remain open.")
 
 
+def record_tangential_contact_clearance(rows):
+    scientific = "experiments/p3d/test_structural_contact.py::test_spatial_contact_closes_initial_clearance_in_shear"
+    interaction = "experiments/p3d/design-review/p3d-clearance-contact-result.png"
+    for key in ("node:pair.identity", "node:physics.solid", "node:results.derived", "register:P3"):
+        row = rows[key]
+        row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"), interaction)))
+        row["limitation"] += (" Positive initial clearance is qualified for sticking and whole-interface "
+                              "automatic Coulomb contact on matching Cartesian spatial faces. The same "
+                              "mesh verifies opening, shear continuity in stick and Coulomb sliding while closed.")
+
+
 def record_contact_edge_profile(rows):
     for key in ("node:pair.identity", "node:physics.solid", "node:results.derived"):
         row = rows[key]
@@ -4842,6 +4854,7 @@ def inventory(main, extended, baseline):
     record_steady_sliding_contact(ledger["rows"])
     record_sticking_contact(ledger["rows"])
     record_automatic_coulomb_contact(ledger["rows"])
+    record_tangential_contact_clearance(ledger["rows"])
     record_contact_edge_profile(ledger["rows"])
     record_seating_shoe(ledger["rows"])
     record_stationary_beam(ledger["rows"])

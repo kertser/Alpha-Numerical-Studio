@@ -277,15 +277,18 @@ def test_steady_sliding_contact(tmp_path, dimension):
         assert loaded[0] == pytest.approx(-loaded[1], rel=.002)
 
 
-def authored_contact_in_shear(a, dimension, mode):
+def authored_contact_in_shear(a, dimension, mode, *, clearance_um=0.):
     spatial = dimension == "3D"
     a.edit("component", dimension=dimension)
     cross = dict(d="10[mm]", h="10[mm]") if spatial else dict(h="10[mm]")
     kind = "block" if spatial else "rectangle"
     a.insert(kind, w="10[mm]", **cross)
-    a.insert(kind, x="10[mm]", w="20[mm]", **cross)
+    a.insert(kind, x=f"{10+clearance_um/1000:g}[mm]", w="20[mm]", **cross)
     finalizer = next(row["node"] for row in a.snap["nodes"] if row["kind"] == "geom.finalize")
-    a.edit("configure", node=finalizer, fields=dict(action="none"))
+    finalize = dict(action="none")
+    if clearance_um:
+        finalize["max_contact_gap"] = f"{1.5*clearance_um:g}[um]"
+    a.edit("configure", node=finalizer, fields=finalize)
     a.prepare()
     a.interface("solid")
     a.interface("stationary")
@@ -293,15 +296,17 @@ def authored_contact_in_shear(a, dimension, mode):
         a.assign("material", [region["number"]], E=f"{modulus}[MPa]", nu="0", rho="1000[kg/m^3]")
     boundaries = a.shape["entities"]["boundary"]
     left, right = ([face["number"] for face in boundaries if np.allclose(face["bounds"][::3], x, atol=1e-10)]
-                   for x in (0., .03))
+                   for x in (0., .03+clearance_um*1e-6))
     a.assign("solid.fixed", left)
-    imposed = dict(ux="-100[um]", uy="-1[um]", **({"uz": "0"} if spatial else {}))
+    imposed = dict(ux="-25[um]" if clearance_um else "-100[um]",
+                   uy="0" if clearance_um else "-1[um]", **({"uz": "0"} if spatial else {}))
     variant = "xyz" if spatial else "xy"
     tip = a.edit("assign", kind="solid.disp", variant=variant, build=a.shape["build"], numbers=right, fields=imposed)
     sides = []
     for y, shear in ((0., 20.), (.01, -20.)):
         faces = [face["number"] for face in boundaries if np.allclose(face["bounds"][1::3], y, atol=1e-10)]
-        side = a.assign("solid.bload", faces, Fx=f"{shear}[Pa]", Fy="0", **({"Fz": "0"} if spatial else {}))
+        side = a.assign("solid.bload", faces, Fx=f"{0. if clearance_um else shear}[Pa]",
+                        Fy="0", **({"Fz": "0"} if spatial else {}))
         sides.append((side, faces))
     pair, = [node["node"] for node in a.snap["nodes"] if node["kind"] == "pair.identity"]
     a.edit("configure", node=pair, fields=dict(tangential_contact=mode, sliding_friction=".08"))
@@ -408,3 +413,49 @@ def test_automatic_coulomb_contact(tmp_path, dimension):
                                       ("contact-free-trial.vtu", "free_trial_sha256")):
                     assert digest(archive.read("work/std1/sol_0_0/"+filename)) == selection[key]
             print("Automatic Coulomb contact", job["run"], selection, flush=True)
+
+
+@pytest.mark.parametrize("mode", ["sticking", "coulomb"])
+def test_spatial_contact_closes_initial_clearance_in_shear(tmp_path, mode):
+    with Service.blank(tmp_path/(mode+"-clearance")) as service:
+        a = Author(service)
+        view, mesh, tip, right, variant, initial, sides = authored_contact_in_shear(
+            a, "3D", mode, clearance_um=50.)
+        opened = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        for (node, faces), shear in zip(sides, (20., -20.), strict=True):
+            a.edit("assign", kind="solid.bload", node=node, build=a.shape["build"], numbers=faces,
+                   fields=dict(Fx=f"{shear}[Pa]", Fy="0", Fz="0"))
+        a.edit("assign", kind="solid.disp", variant=variant, node=tip, build=a.shape["build"], numbers=right,
+               fields=dict(initial, ux="-100[um]", uy="-1[um]"))
+        closed = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        for job, engaged in ((opened, False), (closed, True)):
+            result = a.call("run", run=job["run"])["result"]
+            pair, = result["mechanical_contacts"]
+            assert pair["initial_clearance_m"] == pytest.approx(50e-6, abs=1e-12)
+            assert pair["status"] == ("engaged" if engaged else "open")
+            for key in ("minimum_gap_m", "maximum_gap_m"):
+                assert pair[key] == pytest.approx(0. if engaged else 25e-6, abs=1e-9)
+            assert pair["compressive_force_N"] == pytest.approx(.2 if engaged else 0., abs=1e-8)
+            stick = pair["sticking"]
+            assert stick["nodes"] == (pair["nodes"] if engaged else 0)
+            assert stick["resultant"] == pytest.approx(.002 if engaged else 0., abs=1e-8)
+            assert stick["maximum_tangential_jump_m"] < 1e-11
+            print("Sticking clearance", job["run"], pair["status"], pair["minimum_gap_m"],
+                  pair["compressive_force_N"], stick, flush=True)
+        assert opened["result"]["source"]["mesh_hash"] == closed["result"]["source"]["mesh_hash"]
+        if mode == "coulomb":
+            for (node, faces), shear in zip(sides, (160., -160.), strict=True):
+                a.edit("assign", kind="solid.bload", node=node, build=a.shape["build"], numbers=faces,
+                       fields=dict(Fx=f"{shear}[Pa]", Fy="0", Fz="0"))
+            a.edit("assign", kind="solid.disp", variant=variant, node=tip, build=a.shape["build"], numbers=right,
+                   fields=dict(initial, ux="-100[um]", uy="-50[um]"))
+            slid = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+            pair, = slid["result"]["mechanical_contacts"]
+            assert pair["initial_clearance_m"] == pytest.approx(50e-6, abs=1e-12)
+            assert pair["status"] == "engaged" and pair["coulomb"]["regime"] == "slide"
+            assert pair["compressive_force_N"] == pytest.approx(.2, rel=.005)
+            assert pair["sliding"]["resistance"] == pytest.approx(.08*pair["compressive_force_N"], rel=1e-6)
+            assert pair["coulomb"]["minimum_slip_m"] == pytest.approx(42e-6, rel=.05)
+            assert pair["coulomb"]["maximum_slip_m"] == pytest.approx(42e-6, rel=.05)
+            assert slid["result"]["source"]["mesh_hash"] == closed["result"]["source"]["mesh_hash"]
+            print("Coulomb clearance", slid["run"], pair["compressive_force_N"], pair["coulomb"], flush=True)

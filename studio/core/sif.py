@@ -1008,8 +1008,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
         friction = mode == "sliding" and pair is not None and units.evaluate(pair.get("sliding_friction", "0"), ctx.params) > 0
         if friction and (not solid_contact or nproc != 1):
             raise SifError("Steady sliding contact requires a serial stationary linear Solid Mechanics study.")
-        if (sticking or automatic) and (not solid_contact or nproc != 1 or clearance or len(src) != 1 or len(dst) != 1):
-            raise SifError("Sticking contact requires coincident Cartesian boundaries and serial stationary linear Solid Mechanics.")
+        if (sticking or automatic) and (not solid_contact or nproc != 1 or len(src) != 1 or len(dst) != 1):
+            raise SifError("Sticking contact requires matched Cartesian boundaries and serial stationary linear Solid Mechanics.")
         coefficient = float(units.evaluate(pair.get("sliding_friction", "0"), ctx.params)) if automatic else None
         if automatic and (not np.isfinite(coefficient) or coefficient <= 0.):
             raise SifError("Set a positive friction coefficient for automatic Coulomb contact.")
