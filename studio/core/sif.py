@@ -1061,17 +1061,27 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
     if electrical_contacts and step.kind == "study.time" and quasi_static_time is None and ctx.sdim in (2, 3):
         currents = next((p for p in ctx.active if p.kind == "physics.ec"), None)
         if currents is not None and any(p.kind == "physics.ht" for p in ctx.active):
-            from .contact_joule import scheduled_drive
+            from .contact_joule import scheduled_drive, voltage_pair, voltage_pair_samples
 
             def constant_input(node, key, expression):
                 value = ctx.value(expression)
                 return float(value.text.removeprefix("Real ")) if value.text.startswith("Real ") else None
 
             try:
-                drive = scheduled_drive(currents, constant_input, spatial=ctx.sdim == 3)
+                terminals = None if ctx.axi else voltage_pair(currents, constant_input)
+                drive = None if terminals else scheduled_drive(currents, constant_input, spatial=ctx.sdim == 3)
             except ValueError as error:
                 raise SifError(str(error)) from error
-            if drive:
+            if terminals:
+                if any(row.get("table") and row["table"] not in ctx.interp for row in terminals):
+                    raise SifError("Use interpolation tables for the scheduled terminal potentials.")
+                values = voltage_pair_samples(terminals, ctx.interp)
+                samples = values[:, [0, 1]].copy()
+                samples[:, 1] -= values[:, 2]
+                when, peak = map(float, max(samples, key=lambda point: abs(point[1])))
+                contact_drive = dict(terminals=terminals, terminal_samples=values.tolist(), samples=samples.tolist(),
+                                     reference_time_s=when, reference_voltage_V=peak)
+            elif drive:
                 table, quantity = drive
                 if table not in ctx.interp:
                     raise SifError("Use an interpolation table for the scheduled contact drive.")
@@ -1084,8 +1094,13 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                                                (heating.destination, 1-heating.source_fraction))):
             if contact_drive:
                 reference = contact_drive.get("reference_voltage_V", contact_drive.get("reference_current_density_A_m2"))
-                table = contact_drive["table"]
-                factor = f"({table}(t)/({reference:.17g}))^2" if reference else "0"
+                if terminals := contact_drive.get("terminals"):
+                    a, b = [f"{row['table']}(t)" if "table" in row else f"({row['constant_V']:.17g})"
+                            for row in terminals]
+                    excitation = f"({a}-{b})"
+                else:
+                    excitation = f"{contact_drive['table']}(t)"
+                factor = f"({excitation}/({reference:.17g}))^2" if reference else "0"
                 if ctx.sdim == 3:
                     coordinates = ("joint_x", "joint_y", "joint_z")
                     variables = {symbol: f"Coordinate {i}" for i, symbol in enumerate(coordinates, 1)}

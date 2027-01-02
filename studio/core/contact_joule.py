@@ -72,11 +72,43 @@ def voltage_program(expression, spatial=False):
     return re.fullmatch(r"\s*([A-Za-z]\w*)\(\s*t\s*\)\s*"+suffix, expression)
 
 
+def prescribed_drives(interface):
+    return [node for node in interface.children
+            if node.enabled and not node.meta.get("default") and node.kind in ("ec.pot", "ec.ncd", "ec.ground")
+            and node.selection is not None and (node.selection.all or node.selection.entities)]
+
+
+def voltage_pair(interface, constant):
+    """Two uniform Dirichlet laws, with no other voltage reference or current input."""
+    inputs = prescribed_drives(interface)
+    if any(node.kind == "ec.ground" for node in inputs):
+        return None
+    potentials = [(node, voltage_program(node.get("V0"))) for node in inputs if node.kind == "ec.pot"]
+    if not any(match for _, match in potentials):
+        return None
+    error = "Assign two uniform terminal potentials with time tables or constants, and insulate the remaining exterior."
+    if len(potentials) != 2 or any(node.kind == "ec.ncd" and constant(node, "Jn", node.get("Jn")) != 0.
+                                  for node in inputs):
+        raise ValueError(error)
+    pair = []
+    for node, match in potentials:
+        level = None if match else constant(node, "V0", node.get("V0"))
+        if not match and (level is None or not np.isfinite(level)):
+            raise ValueError(error)
+        pair.append(dict(tag=node.tag, label=node.label, **({"table": match[1]} if match else {"constant_V": level})))
+    return pair
+
+
+def voltage_pair_samples(terminals, tables):
+    knots = sorted({t for row in terminals if "table" in row for t, _ in tables[row["table"]]})
+    values = [np.interp(knots, *np.asarray(tables[row["table"]]).T) if "table" in row
+              else np.full(len(knots), row["constant_V"]) for row in terminals]
+    return np.column_stack([knots, *values])
+
+
 def scheduled_drive(interface, constant, spatial=False):
     """Locate a shared voltage or uniform current-density table for a linear drive."""
-    inputs = [(node, key, node.get(key)) for node in interface.children
-              if node.enabled and not node.meta.get("default") and node.selection is not None
-              and (node.selection.all or node.selection.entities)
+    inputs = [(node, key, node.get(key)) for node in prescribed_drives(interface)
               for key in ({"ec.pot": ("V0",), "ec.ncd": ("Jn",)}.get(node.kind, ()))]
     varying = [(node, key, expression, voltage_program(expression, spatial and node.kind == "ec.pot"))
                for node, key, expression in inputs]

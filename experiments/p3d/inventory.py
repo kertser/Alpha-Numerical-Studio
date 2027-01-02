@@ -1006,6 +1006,28 @@ def record_current_driven_contact_heat(rows):
                              "and the discrete transient heat balance are checked at every saved output.").strip()
 
 
+def record_two_terminal_contact_heat(rows):
+    scientific = "experiments/p3d/test_handoff.py::test_two_terminal_transient_contact_joule_heating"
+    interaction = ("experiments/p3d/design-review/p3d-two-terminal-common-voltage.png and "
+                   "experiments/p3d/design-review/p3d-two-terminal-reverse-voltage.png")
+    for key in ("node:pair.identity", "node:physics.ec", "node:physics.ht", "node:mp.jh", "node:study.time",
+                "node:func.interp", "node:ec.pot", "feature:ec.pot", "node:results.derived", "register:P2"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + [
+            "studio/core/contact_joule.py", "studio/core/sif.py", "studio/engineering/native.py",
+            "studio/engineering/science.py", "web/src/Science.tsx"]))
+        row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"), interaction)))
+        limitation = (row.get("limitation") or "").replace(
+            "Scheduled current, independent biases, and nonuniform scheduled contact loading on section edges remain open.",
+            "Nonuniform scheduled contact loading on section edges remains open.").replace(
+            "Independent biases, and nonuniform scheduled contact loading on section edges remain open.",
+            "Nonuniform scheduled contact loading on section edges remains open.")
+        row["limitation"] = (limitation + " Two independently scheduled uniform potentials drive planar or spatial "
+                             "resistive contacts with temperature-independent conductivity. The control verifies "
+                             "signed reversal, zero heat at a nonzero common potential and the thermal energy balance. "
+                             "Additional independently shaped electrodes and mixed voltage and current drives remain open.").strip()
+
 
 def record_transient_spatial_contact_heat(rows):
     for key in ("node:pair.identity", "node:physics.ec", "node:physics.ht", "node:mp.jh", "node:study.time",
@@ -4604,6 +4626,7 @@ def inventory(main, extended, baseline):
     record_scheduled_resistive_contact(ledger["rows"])
     record_transient_spatial_contact_heat(ledger["rows"])
     record_current_driven_contact_heat(ledger["rows"])
+    record_two_terminal_contact_heat(ledger["rows"])
     record_graded_transient_contact_heat(ledger["rows"])
     record_finite_volume_ratio(ledger["rows"])
     record_scheduled_joule_drive(ledger["rows"])

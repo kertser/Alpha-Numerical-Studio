@@ -3978,20 +3978,25 @@ def issues(state, model, refs=None):
         if model.studies() and model.studies()[0].meta.get("particle") and "spf.outlet" not in kinds:
             problems.append("Particle tracing requires a designated outlet")
     if e:
-        if "ec.ground" not in kinds or not kinds.intersection(("ec.pot", "ec.ncd")):
-            problems.append("Set ground and a potential or normal current density")
         end = transient.meta["seconds"] * transient.meta["outputs"] if transient else None
         laws = time_tables(e, material_facts)
         check_time_coverage(laws, end, "electrical", issue)
         if transient and resistive_heating and laws:
-            from studio.core.contact_joule import scheduled_drive
+            from studio.core.contact_joule import prescribed_drives, scheduled_drive, voltage_pair
+
+            def constant_input(node, key, _):
+                return material_facts.get(node.tag, {}).get(key, {}).get("si")
 
             try:
-                scheduled_drive(e, lambda n, k, _: material_facts.get(n.tag, {}).get(k, {}).get("si"),
-                                spatial=sdim == "3D")
+                if any(node.kind == "ec.ground" for node in prescribed_drives(e)):
+                    scheduled_drive(e, constant_input, spatial=sdim == "3D")
+                elif sdim not in ("2D", "3D") or not voltage_pair(e, constant_input):
+                    raise ValueError("Set an electrical ground and scheduled drive, or two prescribed terminal potentials on a Cartesian joint.")
             except ValueError as error:
                 node, key, _ = laws[0]
                 issue(str(error), "contact-joule-time-drive", node=node, field=key)
+        elif "ec.ground" not in kinds or not kinds.intersection(("ec.pot", "ec.ncd")):
+            problems.append("Set ground and a potential or normal current density")
     return problems
 
 

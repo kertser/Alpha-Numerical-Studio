@@ -665,6 +665,7 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 extra["bulk_joule_heat"] = thermal.bulk_joule_heat(sol, bulk_heat, 0)
     contact_heat = meta.get("contact_joule_heat")
     contact_drive = meta.get("contact_joule_drive")
+    terminal_samples = None
     if contact_heat:
         from studio.core import contact_joule
 
@@ -687,6 +688,14 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             reference_drive = contact_drive["reference_"+drive_quantity]
             require(np.interp(contact_drive["reference_time_s"], *schedule.T) == reference_drive,
                     "contact-joule-predictor")
+            if terminals := contact_drive.get("terminals"):
+                terminal_samples = np.asarray(contact_drive["terminal_samples"])
+                require(len(terminals) == 2 and drive_quantity == "voltage_V"
+                        and terminal_samples.shape == (len(schedule), 3) and np.isfinite(terminal_samples).all()
+                        and np.array_equal(terminal_samples[:, 0], schedule[:, 0])
+                        and np.array_equal(terminal_samples[:, 1]-terminal_samples[:, 2], schedule[:, 1]),
+                        "contact-joule-predictor")
+                reference_offset = np.interp(contact_drive["reference_time_s"], terminal_samples[:, 0], terminal_samples[:, 2])
         else:
             contact_reference_potential = sol.arrays(0).get("potential")
         require(contact_reference_potential is not None and bulk_heat is not None, "contact-joule-evidence")
@@ -941,17 +950,27 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 entry["bulk_joule_heat"] = thermal.bulk_joule_heat(sol, bulk_heat, i)
                 if contact_heat:
                     potential_record, potential = arrays["potential"]
-                    ratio = 1.
+                    expected = contact_reference_potential
                     report = contact_report
                     if contact_drive:
                         drive_value = float(np.interp(times[i], *schedule.T))
                         ratio = drive_value/reference_drive if reference_drive else 0.
+                        expected = contact_reference_potential*ratio
+                        if terminal_samples is not None:
+                            voltages = [float(np.interp(times[i], terminal_samples[:, 0], law))
+                                        for law in terminal_samples[:, 1:].T]
+                            expected = (contact_reference_potential-reference_offset)*ratio + voltages[1]
+                            drive_source = dict(voltage_terminals=[
+                                dict(tag=row["tag"], label=row["label"], table=row.get("table"), voltage_V=value)
+                                for row, value in zip(terminals, voltages, strict=True)])
+                        else:
+                            drive_source = {drive_table: contact_drive["table"]}
                         scaled_pairs = [dict(pair, **{power_key: pair[power_key]*ratio**2}) for pair in report["pairs"]]
                         report = dict(report, pairs=scaled_pairs, **{
-                            drive_quantity: drive_value, drive_table: contact_drive["table"],
+                            drive_quantity: drive_value, **drive_source,
                             "reference_"+drive_quantity: reference_drive,
                             "total_"+power_suffix: sum(row[power_key] for row in scaled_pairs)})
-                    require(np.allclose(potential, contact_reference_potential*ratio, rtol=1e-7, atol=1e-9),
+                    require(np.allclose(potential, expected, rtol=1e-7, atol=1e-9),
                             "contact-joule-time-drive")
                     entry["contact_joule_heat"] = dict(report, potential_sha256=potential_record["hash"])
                 if induction:
