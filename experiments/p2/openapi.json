@@ -2519,6 +2519,50 @@
         "title": "CellAnalysis",
         "type": "object"
       },
+      "CellAnalysisSources": {
+        "additionalProperties": false,
+        "properties": {
+          "before_run": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Before Run"
+          },
+          "op": {
+            "const": "cell-analysis-sources",
+            "title": "Op",
+            "type": "string"
+          },
+          "project": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Project",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/AnalysisRun"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "project",
+          "op",
+          "source"
+        ],
+        "title": "CellAnalysisSources",
+        "type": "object"
+      },
       "CellDistribution": {
         "additionalProperties": false,
         "properties": {
@@ -2798,6 +2842,7 @@
             "build-activity": "#/components/schemas/BuildActivity",
             "cad-evaluate": "#/components/schemas/CadEvaluate",
             "cancel-build": "#/components/schemas/CancelBuild",
+            "cell-analysis-sources": "#/components/schemas/CellAnalysisSources",
             "cell-evaluation": "#/components/schemas/CellEvaluation",
             "commit": "#/components/schemas/Commit",
             "compute": "#/components/schemas/Compute",
@@ -3030,6 +3075,9 @@
           },
           {
             "$ref": "#/components/schemas/AnalysisReferences"
+          },
+          {
+            "$ref": "#/components/schemas/CellAnalysisSources"
           },
           {
             "$ref": "#/components/schemas/EvaluateAnalysis"

@@ -261,7 +261,8 @@ class Service(Workspace):
             from .personal import library
             require(principal == "owner" and cmd.project == self.project, "forbidden")
             return library(cmd)
-        if isinstance(cmd, (contracts.Analyses, contracts.AnalysisReferences, contracts.EvaluateAnalysis)):
+        if isinstance(cmd, (contracts.Analyses, contracts.AnalysisReferences, contracts.CellAnalysisSources,
+                            contracts.EvaluateAnalysis)):
             from . import analyses
 
             require(principal == "owner" and cmd.project == self.project, "forbidden")
@@ -270,6 +271,8 @@ class Service(Workspace):
                     return analyses.listing(db)
                 if isinstance(cmd, contracts.AnalysisReferences):
                     return analyses.references(db, cmd)
+                if isinstance(cmd, contracts.CellAnalysisSources):
+                    return analyses.cell_analysis_sources(db, cmd)
                 primary, reference = analyses.inputs(db, cmd.spec, cmd.project)
             return analyses.evaluate(cmd.spec, cmd.project, primary, reference)
         if isinstance(cmd, contracts.ProjectReports):

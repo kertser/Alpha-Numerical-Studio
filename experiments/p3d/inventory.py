@@ -1343,6 +1343,23 @@ def record_native_association_catalogue(rows):
                               "It opens the corresponding analysis on the selected archived frame and exposes unavailable outputs.")
 
 
+def record_reusable_cell_analysis(rows):
+    for key in ("node:results", "node:results.datasets", "node:results.derived", "node:export.report"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "studio/engineering/analyses.py", "studio/engineering/cell_results.py", "studio/engineering/service.py",
+            "web/src/AnalysisWorkbench.tsx", "web/src/analysisReport.ts", "web/src/ProjectReports.tsx"]))
+        row["scientific"] += " and archived OpenFOAM 14 cell arrays from runs d84c7149eaee477a9f61ad0091d1f57d and 6ecfba75514d4e939d10eb5579f02dcb"
+        row["interaction"] += (" and experiments/p3d/design-review/p3d-cell-analysis-targets.png and "
+                               "experiments/p3d/design-review/p3d-cell-analysis-copy.png and "
+                               "experiments/p3d/design-review/p3d-cell-analysis-comparison.png")
+        row["limitation"] += (" Saved snapshot cell calculations can copy their expressions and presentation to "
+                              "another retained output of the same CFD component and study. Native fields are "
+                              "evaluated separately with their own cells and physical measures. A source cell number "
+                              "does not carry over. Both independent analysis versions and exact source hashes enter "
+                              "the same project report. Reuse of time windows and other associations remains open.")
+
+
 def record_wall_friction(rows):
     for key in ("node:results.derived", "node:spf.wall", "feature:spf.wall"):
         row = rows[key]
@@ -4120,6 +4137,7 @@ def inventory(main, extended, baseline):
     record_wall_face_maps(ledger["rows"])
     record_wall_friction(ledger["rows"])
     record_native_association_catalogue(ledger["rows"])
+    record_reusable_cell_analysis(ledger["rows"])
     record_pin_insert_lesson(ledger["rows"])
     record_illustrated_reports(ledger["rows"])
     record_conforming_optical_media(ledger["rows"])

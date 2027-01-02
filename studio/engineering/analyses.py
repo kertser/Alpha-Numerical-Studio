@@ -197,6 +197,47 @@ def references(db, cmd):
     return dict(references=found, **more)
 
 
+def cell_analysis_sources(db, cmd):
+    """List equivalent CFD scopes without loading every solution archive."""
+    result, blob, intent = verified_run(db, cmd.source, cmd.project)
+    del blob
+    require(result.get("foam", {}).get("cell_hash"), "native-cell-data-unavailable")
+
+    def basis(result, intent):
+        foam = result.get("foam", {})
+        field = next(iter(result.get("fields", ())), {})
+        return (intent.get("component") or field.get("component"), field.get("dimension"), field.get("coordinates"),
+                bool(foam.get("tank")), result["source"]["quantity"]["study"])
+
+    scope = basis(result, intent)
+    require(all(scope[:3]), "native-cell-data-unavailable")
+    page = db.execute("""SELECT run,rev,result,intent FROM jobs
+        WHERE status='completed' AND op='solve' AND json_extract(intent,'$.study')=?
+        AND json_extract(result,'$.foam.cell_hash') IS NOT NULL
+        AND (? IS NULL OR rowid < (SELECT rowid FROM jobs WHERE run=?))
+        ORDER BY rowid DESC LIMIT 17""", (intent["study"], cmd.before_run, cmd.before_run)).fetchall()
+    targets = []
+    for row in page[:16]:
+        candidate, submitted = decode(row["result"]), decode(row["intent"])
+        source = candidate.get("source")
+        if not source or source.get("project") != cmd.project or source.get("run") != row["run"] or basis(candidate, submitted) != scope:
+            continue
+        quantity = source["quantity"]
+        if quantity["study"] == "time":
+            frames = {sample["frame"] for sample in candidate["foam"].get("cell_frames", ())}
+            frames.add(quantity["frame"])
+            samples = [(frame, cell_results.selected_cell_frame(candidate, frame)[0]["quantity"]["time_s"])
+                       for frame in sorted(frames)]
+        else:
+            samples = [(None, None)]
+        target = dict(source={key: source[key] for key in ("run", "revision", "artifact")},
+                      frames=[dict(frame=frame, time_s=time_s) for frame, time_s in samples])
+        if submitted.get("sweep") and "index" in submitted["sweep"]:
+            target["case"] = submitted["sweep"]
+        targets.append(target)
+    return dict(targets=targets, before_run=page[15]["run"] if len(page) > 16 else None)
+
+
 def particle_inputs(db, spec, result, blob, intent):
     _, state = load(db, spec.source.revision)
     require(not intent.get("sweep") and intent["input_hash"] == digest(state), "particle-trace-source")

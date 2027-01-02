@@ -72,6 +72,7 @@ export type CellRow = {
 }
 export type CellReport = {
   planar?: boolean
+  count: number
   measure: number
   measure_unit: 'm^2' | 'm^3'
   distribution?: {
@@ -592,6 +593,7 @@ function htmlAnalysis(spec: AnalysisSpec, report: AnalysisReport, graphics: Anal
       `foamPostProcess SHA-256 <code>${escape(report.utility_hash)}</code></li>`
     : report.kind === 'cells'
     ? `<li>Run ${escape(report.cells.source.run)} · Revision ${report.cells.source.revision}<br>Artifact <code>${escape(report.cells.source.artifact)}</code><br>` +
+      `Mesh SHA-256 <code>${escape(report.cells.source.mesh_hash)}</code><br>` +
       (report.cells.window ? `Window ${report.cells.window.start_s}–${report.cells.window.end_s} s<br>Statistic SHA-256 <code>${escape(report.cells.window.values_sha256)}</code>` :
         `Output ${escape(report.cells.time_directory)}<br>` + (report.cells.source.quantity.study === 'time' ? `Saved time ${report.cells.source.quantity.time_s} s<br>` : '') +
         `Native cells SHA-256 <code>${escape(report.cells.cell_hash)}</code>`) + '</li>'
@@ -766,6 +768,10 @@ export function exportAnalysis(title: string, spec: AnalysisSpec, report: Analys
       const { quantity } = report.cells.source
       origin.push('Time (s)', 'Native output directory')
       values.push(quantity.study === 'time' ? quantity.time_s : null, report.cells.time_directory)
+    }
+    if (report.kind === 'cells') {
+      origin.push('Mesh SHA-256', 'Cell count', 'Measure', 'Measure unit', 'Query JSON')
+      values.push(report.cells.source.mesh_hash, report.cells.count, report.cells.measure, report.cells.measure_unit, JSON.stringify(spec))
     }
     if (report.kind === 'wall' && report.density_kg_m3 != null) {
       origin.push('Archived density (kg/m³)', 'Reference speed (m/s)', 'Reference dynamic pressure (Pa)')

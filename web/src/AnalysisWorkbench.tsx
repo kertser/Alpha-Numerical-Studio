@@ -22,7 +22,7 @@ import { PhotochemicalForm } from './PhotochemicalForm'
 import { WallAnalysisForm, WallAnalysisPlot, wallQuantity } from './WallAnalysis'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Download } from 'lucide-react'
-import type { AcousticPowerAnalysis, AnalysisField, CellAnalysis, DifferenceAnalysis, ProfileAnalysis, SectionPortAnalysis, StreamlineAnalysis, TemporalFieldAnalysis, TemporalWindow, ThermalReactionAnalysis } from '../../experiments/p2/contracts'
+import type { AcousticPowerAnalysis, AnalysisField, AnalysisRun, CellAnalysis, DifferenceAnalysis, ProfileAnalysis, SectionPortAnalysis, StreamlineAnalysis, TemporalFieldAnalysis, TemporalWindow, ThermalReactionAnalysis } from '../../experiments/p2/contracts'
 import { EngineeringField, PropertyFacts } from './EngineeringForm'
 import { ReviewDialog } from './Engineering'
 import { explain, type Client } from './api'
@@ -56,6 +56,7 @@ type DraftSpec = Exclude<AnalysisSpec, CellAnalysis | { kind: 'foam-flow' | 'fie
   CellDraft | FoamFlowDraft
 type Input = Omit<AnalysisDraft, 'spec'> & SavedView & { spec: DraftSpec }
 type Reference = { source: AnalysisField; requested?: number; case?: SweepCase }
+type CellTarget = { source: AnalysisRun; frames: { frame: number | null; time_s: number | null }[]; case?: SweepCase }
 type ChartView = 'values' | 'difference' | 'relative'
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'medium' })
 
@@ -204,6 +205,60 @@ function failureText(reason: unknown) {
 
 type Vertex = ProfileAnalysis['start_m']
 const midpoint = (a: Vertex, b: Vertex): Vertex => [(a[0]+b[0])/2, (a[1]+b[1])/2, (a[2]+b[2])/2]
+
+function CellAnalysisDatasetPicker({ client, spec, copy }: {
+  client: Client; spec: CellDraft; copy: (source: AnalysisRun, frame: number | null) => void
+}) {
+  const [visible, show] = useState(false)
+  const [targets, setTargets] = useState<CellTarget[]>([])
+  const [before, setBefore] = useState<string | null>(null)
+  const [choice, choose] = useState('')
+  const [loading, wait] = useState(false)
+  const [error, fail] = useState('')
+  const request = useRef<AbortController>(null)
+  useEffect(() => () => request.current?.abort(), [])
+
+  function load(older?: string) {
+    const controller = new AbortController()
+    request.current?.abort()
+    request.current = controller
+    wait(true)
+    fail('')
+    client.query<{ targets: CellTarget[]; before_run: string | null }>({ op: 'cell-analysis-sources',
+      source: spec.source, ...(older && { before_run: older }) }, controller.signal)
+      .then(value => {
+        if (!controller.signal.aborted) {
+          setTargets(current => older ? [...current, ...value.targets] : value.targets)
+          setBefore(value.before_run)
+        }
+      })
+      .catch(issue => { if (!controller.signal.aborted) fail(failureText(issue)) })
+      .finally(() => { if (!controller.signal.aborted) wait(false) })
+  }
+
+  if (!visible) return <button type="button" onClick={() => { show(true); load() }}>Reuse on another dataset…</button>
+  const choices = targets.flatMap(({ source, frames, case: trial }) => frames.filter(sample =>
+    source.run !== spec.source.run || (sample.frame ?? frames.at(-1)?.frame ?? null) !== (spec.frame ?? frames.at(-1)?.frame ?? null))
+    .map(sample => ({ source, ...sample, trial, id: source.run + '/' + sample.frame })))
+  const selected = choices.find(entry => entry.id === choice)
+  return <div className="engineering-form">
+    <EngineeringField label="Archived cell dataset" hint="The same expressions will be evaluated on the selected native cells.">
+      <select value={choice} onChange={e => choose(e.target.value)} disabled={loading || !choices.length}>
+        <option value="">{loading ? 'Finding archived datasets…' : choices.length ? 'Select a dataset…' : 'No other compatible datasets found'}</option>
+        {choices.map(({ id, source, trial, time_s }) => <option value={id} key={id}>
+          {[trial && caseTitle(trial), 'Revision ' + source.revision, time_s === null ? undefined : describe(time_s) + ' s',
+            source.run.slice(0, 8)].filter(Boolean).join(' · ')}
+        </option>)}
+      </select>
+    </EngineeringField>
+    <div className="engineering-actions">
+      <button type="button" disabled={!selected || loading} onClick={() => selected && copy(selected.source, selected.frame)}>Evaluate copy</button>
+      {before && <button type="button" disabled={loading} onClick={() => load(before)}>Find older datasets</button>}
+      <button type="button" onClick={() => { request.current?.abort(); show(false) }}>Cancel</button>
+    </div>
+    {error && <p role="alert">{error}</p>}
+  </div>
+}
 
 function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: ProfileAnalysis) => void }) {
   const [orientation, flip] = useState(false)
@@ -882,6 +937,13 @@ export function AnalysisWorkbench({ client, incoming, showFrame, initial, visibl
                 )}
               </fieldset>
               <fieldset className="analysis-submit" disabled={busy}>
+                {input.spec.kind === 'cells' && !input.spec.window && input.saved &&
+                  <CellAnalysisDatasetPicker client={client} spec={input.spec} copy={(source, frame) => {
+                    if (input.spec.kind !== 'cells' || !validated(input.spec)) return setIssue('Enter at least one valid expression.')
+                    const view = input.spec.view ? { ...input.spec.view, through_cell: undefined } : undefined
+                    open({ title: copyTitle(input.title, (index ?? []).map(entry => entry.title)),
+                      spec: { ...input.spec, source, frame: frame ?? undefined, view }, evaluateOnOpen: true })
+                  }} />}
                 <div className="engineering-actions">
                   <button className="primary" type="submit" disabled={emptySelection}>{busy ? 'Working…' : 'Evaluate'}</button>
                   <button type="button" disabled={emptySelection || !input.title.trim() || !changed && !!input.saved}

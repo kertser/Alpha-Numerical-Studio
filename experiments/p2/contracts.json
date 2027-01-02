@@ -2518,6 +2518,50 @@
       "title": "CellAnalysis",
       "type": "object"
     },
+    "CellAnalysisSources": {
+      "additionalProperties": false,
+      "properties": {
+        "before_run": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Before Run"
+        },
+        "op": {
+          "const": "cell-analysis-sources",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/AnalysisRun"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "project",
+        "op",
+        "source"
+      ],
+      "title": "CellAnalysisSources",
+      "type": "object"
+    },
     "CellDistribution": {
       "additionalProperties": false,
       "properties": {
@@ -2797,6 +2841,7 @@
           "build-activity": "#/$defs/BuildActivity",
           "cad-evaluate": "#/$defs/CadEvaluate",
           "cancel-build": "#/$defs/CancelBuild",
+          "cell-analysis-sources": "#/$defs/CellAnalysisSources",
           "cell-evaluation": "#/$defs/CellEvaluation",
           "commit": "#/$defs/Commit",
           "compute": "#/$defs/Compute",
@@ -3029,6 +3074,9 @@
         },
         {
           "$ref": "#/$defs/AnalysisReferences"
+        },
+        {
+          "$ref": "#/$defs/CellAnalysisSources"
         },
         {
           "$ref": "#/$defs/EvaluateAnalysis"
