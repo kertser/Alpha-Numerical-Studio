@@ -981,7 +981,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
         else editorOrigin.current = undefined
       }
       const family = target.kind.match(
-        /^(?:physics\.)?(ec|es|ht|spf|solid|tds|pde|cd|acpr|plate|mf|cir|optics)(?:\.|$)/,
+        /^(?:physics\.)?(ec|es|ht|spf|solid|tds|pde|cd|acpr|plate|beam|shell|mf|cir|optics)(?:\.|$)/,
       )?.[1]
       openScience(area ? { area, node: id, family, field } : undefined)
       updateWorkspace(area)
@@ -2174,7 +2174,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   const area = areaOf(subject.kind)
   const inputRow = info?.rows?.find((r) => r.node === subject.node)
   const family = subject.kind.match(
-    /^(?:physics\.)?(ec|es|ht|spf|solid|tds|pde|cd|acpr|plate|mf|cir|optics)(?:\.|$)/,
+    /^(?:physics\.)?(ec|es|ht|spf|solid|tds|pde|cd|acpr|plate|beam|shell|mf|cir|optics)(?:\.|$)/,
   )?.[1]
   const inputs: Action[] = (info?.assignments || []).filter((spec) =>
     !info?.species || !spec.kind.startsWith('tds.') ||
@@ -2219,7 +2219,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
     inputs.filter((action) => {
       const spec = info?.assignments.find((entry) => 'input-' + entry.kind === action.id)
       if (!spec || action.group !== 'Physics') return false
-      const source = /load|source|gravity|\.vf$|\.ecd$|\.ncd$|\.scd$|\.scharge$|\.efc$/.test(spec.kind)
+      const source = spec.kind === 'shell.pressure' || /load|source|gravity|\.vf$|\.ecd$|\.ncd$|\.scd$|\.scharge$|\.efc$/.test(spec.kind)
       return group === 'Loads and Sources'
         ? source
         : !source &&

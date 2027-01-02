@@ -87,3 +87,49 @@ def test_oblique_axial_force_and_torque(tmp_path):
         np.testing.assert_allclose(beam["moment_N_m"], -.2*axis, atol=1e-8)
         np.testing.assert_allclose(beam["tip_displacement_m"], 5*.6/(70e9*216e-6)*axis, atol=1e-11)
         np.testing.assert_allclose(beam["tip_rotation_rad"], .2*.6/((70e9/(2*(1+.27)))*5e-9)*axis, atol=1e-11)
+
+
+def test_uniform_line_load_on_cantilever(tmp_path):
+    length, youngs, inertia, area, kappa = .6, 70e9, 5832e-12, 216e-6, 5/6
+    shear = youngs/(2*(1+.27))
+    axial, transverse, tip_force = 4., -10., -1.5
+    project = tmp_path/"line-load"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.edit("guided-model", dimension="1D", interfaces=["beam"], study="stationary")
+        a.insert("line", x1="600[mm]")
+        a.prepare()
+        a.assign("material", [1], E="70[GPa]", nu=".27", rho="2700[kg/m^3]")
+        a.assign("beam.section", A="216[mm^2]", I2="2592[mm^4]", I3="5832[mm^4]",
+                 J="5000[mm^4]", kappa="5/6", nx="0", ny="1", nz="0")
+        a.assign("beam.fixed", [1])
+        a.assign("beam.line_load", [1], qx="4[N/m]", qy="-10[N/m]", qz="0")
+        runs = []
+        for size in ("25[mm]", "6.25[mm]"):
+            a.size(size)
+            view = a.science()
+            assert not view["diagnostics"], view["diagnostics"]
+            mesh = run_job(a, "generate-mesh", component=view["component"])
+            runs.append(run_job(a, "compute", study=view["study"], mesh=mesh["run"]))
+        a.assign("beam.tip", [2], Fx="0", Fy="-1.5[N]", Fz="0", Mx="0", My="0", Mz="0")
+        runs.append(run_job(a, "compute", study=view["study"], mesh=mesh["run"]))
+    with Service(project) as service:
+        errors = []
+        for i, job in enumerate(runs):
+            tip = tip_force if i == 2 else 0.
+            results = Author(service).call("run", run=job["run"])["result"]
+            beam = results["beam"]
+            np.testing.assert_allclose(beam["line_load_N_m"], [axial, transverse, 0.], atol=1e-12)
+            np.testing.assert_allclose(beam["line_force_N"], [axial*length, transverse*length, 0.], atol=1e-12)
+            np.testing.assert_allclose(beam["line_moment_N_m"], [0., 0., transverse*length**2/2], atol=1e-12)
+            np.testing.assert_allclose(beam["force_N"], [-axial*length, -transverse*length-tip, 0.], atol=1e-8)
+            np.testing.assert_allclose(beam["moment_N_m"], [0., 0., -transverse*length**2/2-tip*length], atol=1e-8)
+            extension = axial*length**2/(2*youngs*area)
+            deflection = transverse*(length**4/(8*youngs*inertia) + length**2/(2*kappa*shear*area))
+            deflection += tip*(length**3/(3*youngs*inertia) + length/(kappa*shear*area))
+            slope = transverse*length**3/(6*youngs*inertia) + tip*length**2/(2*youngs*inertia)
+            np.testing.assert_allclose(beam["tip_displacement_m"], [extension, deflection, 0.], rtol=.001, atol=1e-11)
+            np.testing.assert_allclose(beam["tip_rotation_rad"], [0., 0., slope], rtol=.001, atol=1e-11)
+            errors.append(abs(beam["tip_displacement_m"][1]-deflection))
+            print(job["run"], beam["tip_displacement_m"], beam["tip_rotation_rad"], errors[-1], flush=True)
+        assert errors[1] < .15*errors[0]

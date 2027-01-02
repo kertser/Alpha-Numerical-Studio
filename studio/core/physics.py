@@ -607,6 +607,10 @@ def _beam_tip(n, ctx, d=None):
             for i, axis in enumerate("xyz", 1)}
 
 
+def _beam_line_load(n, ctx, d):
+    return {f"Body Force {i}": ctx.value(n.get("q"+axis)) for i, axis in enumerate("xyz", 1)}
+
+
 def _beam_solvers(ph, ctx):
     s = {"Equation": "Beam equations", "Procedure": ("BeamSolver3D", "TimoshenkoSolver"),
          "Displace Mesh": False, "Calculate Loads": True}
@@ -623,6 +627,10 @@ feature("beam.section", "Elastic Beam Section", "section", "feature_domain", "do
                *(Prop("n"+axis, "Axis 2 reference · "+axis.upper()+":", default="1" if axis == "y" else "0",
                        unit="1", section="Section orientation") for axis in "xyz")],
         description="Use the projection of the axis 2 reference onto the cross-section plane.")
+feature("beam.line_load", "Distributed Line Load", "bll", "feature_domain", "domain", "bodyforce", _beam_line_load,
+        props=[Prop("q"+axis, "Load per length · "+axis.upper()+":", default="0", unit="N/m", section="Line load")
+               for axis in "xyz"],
+        description="Apply a constant force per unit length in global coordinates along the beam reference axis.")
 feature("beam.fixed", "Fixed End", "fix", "feature_boundary", "boundary", "bc",
         lambda n, ctx, d=None: {f"{variable} {i}": 0. for variable in ("U", "Theta") for i in (1, 2, 3)})
 feature("beam.tip", "Point Force and Moment", "tip", "feature_boundary", "boundary", "bc", _beam_tip,
@@ -633,9 +641,9 @@ feature("beam.tip", "Point Force and Moment", "tip", "feature_boundary", "bounda
 define_physics(PhysicsDef(
     "beam", "Beam", "physics_solid", "Structural Mechanics", dims=("1D",), studies=("stationary",),
     order="1", orders=("1",), depvars={},
-    defaults=[("beam.section", "domain")], domain=["beam.section"], boundary=["beam.fixed", "beam.tip"],
+    defaults=[("beam.section", "domain")], domain=["beam.section", "beam.line_load"], boundary=["beam.fixed", "beam.tip"],
     mat_props=["E", "nu", "rho"], solvers=_beam_solvers, plots=lambda ph, sd, study: [],
-    description="Timoshenko model of a straight beam with a constant section and global endpoint loads."))
+    description="Timoshenko model of a straight beam with a constant section and global point or line loads."))
 
 
 # =========================================================================== Shells (Reissner–Naghdi)

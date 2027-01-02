@@ -624,7 +624,7 @@ class Assignment(Record):
                   "ht.init", "ec.init", "mesh.mapped", "mesh.distribution", "mesh.bl", "mesh.size", "local.size",
                   "optics.medium", "optics.raysrc", "optics.regsrc", "optics.surfsrc", "optics.detector", "optics.finish",
                   "mf.ecd", "mf.coil", "mf.pot", "mf.pmc", "cir.resistor", "cir.vsource", "cir.isource",
-                  "beam.section", "beam.fixed", "beam.tip", "shell.section", "shell.symmetry", "shell.pressure", "plate.lemm", "plate.load", "plate.simple", "plate.clamped", "plate.disp",
+                  "beam.section", "beam.fixed", "beam.tip", "beam.line_load", "shell.section", "shell.symmetry", "shell.pressure", "plate.lemm", "plate.load", "plate.simple", "plate.clamped", "plate.disp",
                   "acpr.src", "acpr.pressure", "acpr.soft", "acpr.nacc", "acpr.imp", "acpr.pwr", "acpr.swr", "acpr.efc",
                   "cd.electrode", "cd.ies", "cd.epot", "cd.egnd", "cd.encd", "cd.er", "cd.es", "cd.pot", "cd.init", "cd.ncd", "cd.sym", "cd.source",
                   "pde.cfeq", "pde.init", "pde.dir", "pde.flux",

@@ -65,7 +65,7 @@ PROPS = {"cd.er": (), "mp.ech": (), "mp.nitf": (), "mp.te": ("Tref",), "spf.inle
          "ht.temperature": ("T0",), "ht.heatflux": ("h", "Text"),
          "ec.pot": ("V0",), "ec.ground": (), "ht.init": ("T0",), "ec.init": ("V0",),
          "mesh.size": ("hmax", "hmin", "hcurve", "hgrad"), "local.size": ("hmax",)}
-DOMAIN = ("shell.pressure", "acpr.src", "cd.electrode", "ht.fluid", "cir.vsource", "cir.isource", "mf.ecd", "mf.coil", "plate.load", "cd.source", "tds.reac", "solid.damp", "solid.maxwell", "solid.plastic", "spf.gravity", "spf.vf", "es.scharge", "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
+DOMAIN = ("beam.line_load", "shell.pressure", "acpr.src", "cd.electrode", "ht.fluid", "cir.vsource", "cir.isource", "mf.ecd", "mf.coil", "plate.load", "cd.source", "tds.reac", "solid.damp", "solid.maxwell", "solid.plastic", "spf.gravity", "spf.vf", "es.scharge", "solid.bodyload", "solid.gravity", "solid.rotframe", "ht.source")
 PDE_UNITS = {"c": "m^2/s", "a": "1/s", "f": "1/s", "da": "1", "bx": "m/s", "by": "m/s",
              "bz": "m/s", "g": "m/s", "q": "m/s", "r": "1", "u0": "1"}
 REGION_VECTORS = ("position", "edge_u", "edge_v", "edge_w", "direction")
@@ -73,7 +73,7 @@ REGION_FIELDS = {f"{vector}_{axis}": (vector, axis) for vector in REGION_VECTORS
 REGION = ("power", *(key for key, (vector, _) in REGION_FIELDS.items() if vector != "direction"))
 PROPS.update({"optics.raysrc": ("scale",), "optics.regsrc": REGION, "optics.medium": ("n", "scattering", "g"), "optics.surfsrc": ("power",), "optics.finish": ("R",), "optics.detector": (),
               "beam.section": ("A", "I2", "I3", "J", "kappa", "nx", "ny", "nz"), "beam.fixed": (),
-              "beam.tip": ("Fx", "Fy", "Fz", "Mx", "My", "Mz"),
+              "beam.tip": ("Fx", "Fy", "Fz", "Mx", "My", "Mz"), "beam.line_load": ("qx", "qy", "qz"),
               "shell.section": ("h",), "shell.pressure": ("p",), "shell.symmetry": (),
               "cir.vsource": ("V0",), "cir.isource": ("I0",), "cir.resistor": ("R",),
               "mf.ecd": ("Jz",), "mf.coil": ("N", "I", "cross_section"), "mf.pot": ("A0",), "mf.pmc": (),
@@ -1442,7 +1442,7 @@ def assign(state, model, scope, change, node):
         require(kind in ("material", "mesh.size", "shell.section", "shell.pressure", "shell.symmetry") and not change.algorithm,
                 "unsupported-shell-feature")
     if model.component.get("sdim") == "1D":
-        require(kind in ("material", "mesh.size", "beam.section", "beam.fixed", "beam.tip") and not change.algorithm,
+        require(kind in ("material", "mesh.size", "beam.section", "beam.fixed", "beam.tip", "beam.line_load") and not change.algorithm,
                 "unsupported-linear-feature")
     if model.component.get("sdim") == "2Daxi":
         require(kind not in AXIAL_EXCLUDED, "unsupported-axisymmetric-feature")
@@ -2618,7 +2618,7 @@ def evaluate(model):
                 require(0 <= val <= 1, "range", field=k)
             elif kind in ("cd.es", "tds.esc") and k == "nel":
                 require(val > 0 and float(val).is_integer(), "invalid-electron-count")
-            elif kind in ("beam.tip", "shell.pressure") or kind == "beam.section" and k in ("nx", "ny", "nz"):
+            elif kind in ("beam.tip", "beam.line_load", "shell.pressure") or kind == "beam.section" and k in ("nx", "ny", "nz"):
                 pass  # Signed global components.
             elif k == "nu":
                 require(-1 < val < .5, "range", field=k)
@@ -3537,9 +3537,11 @@ def issues(state, model, refs=None):
             if np.linalg.norm(np.cross(tangent, reference)) <= 1e-8*np.linalg.norm(tangent)*np.linalg.norm(reference):
                 issue("Choose an axis 2 reference direction with a component across the beam.",
                       "beam-axis-parallel", node=section, field="ny")
-        active_ends = [n for n in beam.children if n.enabled and n.meta.get("assignment")]
-        fixed = [i for n in active_ends if n.kind == "beam.fixed" for i in n.selection.entities]
-        loaded = [i for n in active_ends if n.kind == "beam.tip" for i in n.selection.entities]
+        active = [n for n in beam.children if n.enabled and n.meta.get("assignment")]
+        fixed = [i for n in active if n.kind == "beam.fixed" for i in n.selection.entities]
+        loaded = [i for n in active if n.kind == "beam.tip" for i in n.selection.entities]
+        if sum(n.kind == "beam.line_load" and bool(n.selection.entities) for n in active) > 1:
+            problems.append("Set one distributed line load on the beam axis. Combine its force components in that feature.")
         if len(fixed) != 1:
             problems.append("Select exactly one endpoint in Fixed End.")
         if len(loaded) > 1 or set(loaded).intersection(fixed):

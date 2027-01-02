@@ -751,7 +751,7 @@ export function meshReason(issue?: string) {
 export function areaOf(kind: string) {
   if (/^(materials?)(\.|$)/.test(kind)) return 'Materials'
   if (
-    /^(physics|ec|es|ht|spf|solid|dg|tds|pde|cd|acpr|plate|mf|cir|optics|mp|multiphysics)(\.|$)/.test(kind)
+    /^(physics|ec|es|ht|spf|solid|dg|tds|pde|cd|acpr|plate|beam|shell|mf|cir|optics|mp|multiphysics)(\.|$)/.test(kind)
   )
     return 'Physics'
   if (/^(mesh|local)(\.|$)/.test(kind)) return 'Mesh'
@@ -4546,6 +4546,9 @@ type BeamTerminals = {
   moment_N_m: number[]
   applied_force_N: number[]
   applied_moment_N_m: number[]
+  line_load_N_m?: number[]
+  line_force_N?: number[]
+  line_moment_N_m?: number[]
   force_residual_N: number[]
   moment_residual_N_m: number[]
   tip_displacement_m: number[]
@@ -4559,6 +4562,11 @@ function BeamResults({ report, source }: { report: BeamTerminals; source: FieldS
     ['Clamp reaction moment', 'clamp_moment', 'N*m', report.moment_N_m],
     ['Tip applied force', 'applied_force', 'N', report.applied_force_N],
     ['Tip applied moment', 'applied_moment', 'N*m', report.applied_moment_N_m],
+    ...(report.line_load_N_m && report.line_force_N && report.line_moment_N_m ? [
+      ['Distributed line load', 'line_load', 'N/m', report.line_load_N_m],
+      ['Distributed resultant force', 'line_force', 'N', report.line_force_N],
+      ['Distributed moment about clamp', 'line_moment', 'N*m', report.line_moment_N_m],
+    ] as [string, string, string, number[]][] : []),
     ['Force residual', 'force_residual', 'N', report.force_residual_N],
     ['Moment residual about clamp', 'moment_residual', 'N*m', report.moment_residual_N_m],
     ['Tip displacement', 'tip_displacement', 'm', report.tip_displacement_m],

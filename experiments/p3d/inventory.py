@@ -1864,6 +1864,30 @@ def record_stationary_beam(rows):
         entry["limitation"] += " Includes the bounded stationary straight-beam route."
 
 
+def record_beam_line_load(rows):
+    scientific = "experiments/p3d/test_beam.py::test_uniform_line_load_on_cantilever"
+    interaction = ("experiments/p3d/design-review/p3d-distributed-beam-authoring.png and "
+                   "experiments/p3d/design-review/p3d-distributed-beam-results.png")
+    implementation = ["studio/core/physics.py", "studio/engineering/beam.py", "studio/engineering/science.py",
+                      "studio/engineering/formulations.py", "web/src/Science.tsx"]
+    limitation = ("One uniform force per reference length on a single stationary linear beam in global XYZ. "
+                  "May be used with the existing tip force and moment. Native clamp reactions are checked against "
+                  "the distributed resultant and its moment arm. Varying or timed line loads, distributed couples "
+                  "and multiple members remain open.")
+    for prefix in ("node:", "feature:"):
+        rows[prefix+"beam.line_load"] = dict(state="Verified bounded", ui="Beam > Distributed Line Load",
+                                            implementation=implementation, scientific=scientific,
+                                            interaction=interaction, limitation=limitation)
+    for key in ("node:physics.beam", "node:beam.section", "node:beam.fixed", "node:beam.tip",
+                "feature:beam.section", "feature:beam.fixed", "feature:beam.tip", "node:results.derived"):
+        row = rows[key]
+        row["scientific"] += " and " + scientific
+        row["interaction"] = " and ".join(filter(None, (row["interaction"], interaction)))
+        row["limitation"] = row["limitation"].replace("Multiple members, distributed loads, general restraints,",
+                                                      "Multiple members, varying line loads, general restraints,")
+        row["limitation"] += " " + limitation
+
+
 def record_offset_sensor_arm(rows):
     for key in ("file:tools/dev_manager.py", "node:geom.line", "node:physics.beam", "node:beam.tip", "node:results.derived"):
         row = rows[key]
@@ -4173,6 +4197,7 @@ def inventory(main, extended, baseline):
     record_contact_edge_profile(ledger["rows"])
     record_seating_shoe(ledger["rows"])
     record_stationary_beam(ledger["rows"])
+    record_beam_line_load(ledger["rows"])
     record_offset_sensor_arm(ledger["rows"])
     record_cylindrical_shell(ledger["rows"])
     return ledger

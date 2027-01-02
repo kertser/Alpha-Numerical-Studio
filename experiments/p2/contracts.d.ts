@@ -437,6 +437,7 @@ export type Kind2 =
   | "beam.section"
   | "beam.fixed"
   | "beam.tip"
+  | "beam.line_load"
   | "shell.section"
   | "shell.symmetry"
   | "shell.pressure"
