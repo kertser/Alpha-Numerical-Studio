@@ -385,6 +385,10 @@ class SifContext:
                 argument = s[start:i - 1]
                 a = f"({argument})"
                 xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+                if argument.strip() == "t" and "t" in self.params:
+                    s = s[:m.start()] + f"({fmt_num(float(np.interp(self.params['t'], xs, ys)))})" + s[i:]
+                    m = pat.search(s)
+                    continue
                 N = lambda v: f"({fmt_num(v)})"  # noqa: E731
                 # Keep repeated kinetic laws and time tables multiplied by a
                 # geometric weight out of Elmer's length-limited input lines.
@@ -1014,10 +1018,38 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
             if any(ph.kind == "physics.ht" for ph in users):
                 record["source_heat_fraction"] = float(units.evaluate(pair.get("source_heat_fraction", ".5"), ctx.params))
             electrical_contacts.append(record)
+    contact_drive = None
+    if electrical_contacts and step.kind == "study.time" and quasi_static_time is None and ctx.sdim == 2:
+        currents = next((p for p in ctx.active if p.kind == "physics.ec"), None)
+        if currents is not None and any(p.kind == "physics.ht" for p in ctx.active):
+            from .contact_joule import scheduled_voltage
+
+            def constant_voltage(node, key, expression):
+                value = ctx.value(expression)
+                return float(value.text.removeprefix("Real ")) if value.text.startswith("Real ") else None
+
+            try:
+                table = scheduled_voltage(currents, constant_voltage)
+            except ValueError as error:
+                raise SifError(str(error)) from error
+            if table:
+                if table not in ctx.interp:
+                    raise SifError("Use an interpolation table for the scheduled contact voltage.")
+                samples = ctx.interp[table]
+                when, peak = max(samples, key=lambda point: abs(point[1]))
+                contact_drive = dict(table=table, samples=samples, reference_time_s=when, reference_voltage_V=peak)
     for heating in contact_heat:
         for side, (faces, share) in enumerate(((heating.source, heating.source_fraction),
                                                (heating.destination, 1-heating.source_fraction))):
-            flux = SifValue(heating.sif_flux(share, side))
+            if contact_drive:
+                mean_flux = heating.power/heating.measure
+                if max(abs(heating.flux_density-mean_flux)) > 1e-9 + 1e-5*mean_flux:
+                    raise SifError("Scheduled contact heating requires a uniform native heat flux on each paired edge.")
+                voltage = contact_drive["reference_voltage_V"]
+                table = contact_drive["table"]
+                flux = ctx.value(f"{mean_flux*share:.17g}*({table}(t)/({voltage:.17g}))^2") if voltage else ctx.value(0.)
+            else:
+                flux = SifValue(heating.sif_flux(share, side))
             for boundary in faces:
                 if "Heat Flux" in bc[boundary]:
                     raise SifError("Use the paired contact heat source as the heat flux on these boundaries.")
@@ -1113,6 +1145,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
         meta["axial_current_factor"] = axial_current_factor
     if contact_heat:
         meta["contact_joule_heat"] = [heating.record() for heating in contact_heat]
+    if contact_drive:
+        meta["contact_joule_drive"] = contact_drive
     if mechanical_contacts:
         meta["mechanical_contacts"] = mechanical_contacts
     analysis = str(step.get("analysis", "modal") or "modal") if eigen else "modal"

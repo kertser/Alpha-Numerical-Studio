@@ -3910,10 +3910,14 @@ def issues(state, model, refs=None):
         end = transient.meta["seconds"] * transient.meta["outputs"] if transient else None
         laws = time_tables(e, material_facts)
         check_time_coverage(laws, end, "electrical", issue)
-        if transient and resistive_heating:
-            for node, key, _ in laws:
-                issue("Use a time-independent electric drive for transient contact Joule heating.",
-                      "contact-joule-time-drive", node=node, field=key)
+        if transient and resistive_heating and laws:
+            from studio.core.contact_joule import scheduled_voltage
+
+            try:
+                scheduled_voltage(e, lambda n, k, _: material_facts.get(n.tag, {}).get(k, {}).get("si"))
+            except ValueError as error:
+                node, key, _ = laws[0]
+                issue(str(error), "contact-joule-time-drive", node=node, field=key)
     return problems
 
 

@@ -980,7 +980,44 @@ def test_joule_heating_through_paired_thermal_contact(tmp_path, dimension):
             a.edit("define", kind="func.interp", name="driveRamp", argument="time", argument_unit="s", output_unit="V",
                    table=[dict(x="0[s]", y="2[V]"), dict(x="2[s]", y="3[V]")])
             a.assign("ec.pot", [inlet], node=drive, V0="driveRamp(t)")
+            side = next(face["number"] for face in a.shape["entities"]["boundary"]
+                        if abs(face["bounds"][1]) < 1e-10 and abs(face["bounds"][4]) < 1e-10)
+            bias = a.assign("ec.pot", [side], V0="1[V]")
             assert any(row["code"] == "contact-joule-time-drive" for row in a.science()["issue_refs"].values())
+            a.edit("remove-input", node=bias)
+            a.edit("configure-time", study=view["study"], interval="1[s]", outputs=2, substeps=1,
+                   bdf="2", initial_temperature_run=joint["run"])
+            assert not a.science()["diagnostics"], a.science()["diagnostics"]
+            scheduled = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+            result = scheduled["result"]
+            for frame, voltage in zip(result["series"], (2.5, 3.), strict=True):
+                heat = frame["contact_joule_heat"]
+                assert heat["voltage_V"] == voltage and heat["reference_voltage_V"] == 3.
+                assert heat["voltage_table"] == "driveRamp"
+                assert heat["total_W_per_m"] == pytest.approx(expected*(voltage/2)**2, rel=1e-7)
+                assert heat["potential_sha256"] == next(f["hash"] for f in frame["fields"] if f["name"] == "potential")
+                assert heat["potential_sha256"] != contact_heat["potential_sha256"]
+            print("Scheduled contact voltage", scheduled["run"], [row["contact_joule_heat"] for row in result["series"]])
+            from studio.engineering import quadrature
+            scheduled_blob = service.artifact(dict(version=1, project=service.project, run=scheduled["run"],
+                                                   artifact=result["source"]["artifact"]))
+            with solution_archive(service.artifact(dict(version=1, project=service.project,
+                                                        run=joint["run"], artifact=joint_source["artifact"])),
+                                  joint_source) as initial, solution_archive(scheduled_blob, result["source"]) as evolved:
+                groups = [group for block in evolved.topo.bulk.values() for group in block]
+                xyz = evolved.topo.nodes*evolved.scale
+                start_temperature = initial.arrays(0)["temperature"]
+                stored = [0.] + [1e6*quadrature.integrate(xyz, groups, evolved.arrays(i)["temperature"] -
+                                                         start_temperature, False)[0] for i in range(2)]
+                heat_capacity_rate = (stored[1], (3*stored[2]-4*stored[1]+stored[0])/2)
+                volume = quadrature.integrate(xyz, groups, np.ones(len(xyz)), False)[1]
+                for frame, rate in zip(result["series"], heat_capacity_rate, strict=True):
+                    inward = (2e6*volume + frame["bulk_joule_heat"]["generated"]
+                              + frame["contact_joule_heat"]["total_W_per_m"])
+                    outward = frame["thermal_reaction"]["outward_W_per_m"]
+                    assert inward-outward == pytest.approx(rate, abs=2e-4)
+            a.edit("configure-time", study=view["study"], interval="1[s]", outputs=2, substeps=2,
+                   bdf="2", initial_temperature_run=joint["run"])
             a.assign("ec.pot", [inlet], node=drive, V0="2[V]")
             assert not a.science()["diagnostics"], a.science()["diagnostics"]
             follow = run_job(a, "compute", study=view["study"], mesh=mesh["run"])

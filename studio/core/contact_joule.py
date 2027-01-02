@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 import hashlib
 import math
+import re
 
 import numpy as np
 
@@ -17,6 +18,7 @@ class ContactHeat:
     power: float
     revolved: bool
     source_fraction: float
+    measure: float
 
     def record(self):
         return dict(pair=self.pair, tangent=self.tangent, source=self.source, destination=self.destination,
@@ -58,6 +60,23 @@ class FaceContactHeat:
         basis = ("1", u, v, f"{u}^2", f"{u}*{v}", f"{v}^2")
         jump = "+".join(f"({value:.17g})*{term}" for value, term in zip(self.coefficients, basis, strict=True))
         return f'Variable Coordinate\n    Real MATC "({share*self.power_scale[side]/self.resistance:.17g})*({jump})^2"'
+
+
+def scheduled_voltage(interface, constant):
+    """Return the shared voltage table for an electrical problem linear in one drive."""
+    inputs = [(node, key, node.get(key)) for node in interface.children
+              if node.enabled and not node.meta.get("default") and node.selection is not None
+              and (node.selection.all or node.selection.entities)
+              for key in ({"ec.pot": ("V0",), "ec.ncd": ("Jn",)}.get(node.kind, ()))]
+    varying = [(node, key, expression, re.fullmatch(r"\s*([A-Za-z]\w*)\(\s*t\s*\)\s*", expression))
+               for node, key, expression in inputs]
+    tables = {match[1] for _, _, _, match in varying if match}
+    if not tables:
+        return None
+    if len(tables) != 1 or any(node.kind != "ec.pot" if match else constant(node, key, expression) != 0
+                               for node, key, expression, match in varying):
+        raise ValueError("Use a shared voltage table, ground and zero static inputs for scheduled contact heating.")
+    return tables.pop()
 
 
 def potential_checksum(potential):
@@ -272,6 +291,7 @@ def profile(mesh, potential, contact, *, revolved=False):
     gauss, weights = np.polynomial.legendre.leggauss(3)
     points = left[:, None] + widths[:, None]*(gauss+1)/2
     power = float(widths @ ((density(points)*measure(points)) @ weights)/2)
+    area = float(widths @ (measure(points) @ weights)/2)
     knots = np.r_[(left[:, None]+widths[:, None]*np.arange(16)/16).ravel(), high]
     flux = density(knots)
     edge_weights = np.broadcast_to(measure(knots), knots.shape)
@@ -287,4 +307,4 @@ def profile(mesh, potential, contact, *, revolved=False):
     if not 0 <= fraction <= 1:
         raise ValueError("The heat fraction assigned to the source side must be between zero and one.")
     return ContactHeat(contact["pair"], tangent, tuple(contact["source"]), tuple(contact["destination"]),
-                       knots, flux, power, revolved, fraction)
+                       knots, flux, power, revolved, fraction, area)

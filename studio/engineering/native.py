@@ -654,13 +654,30 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             if not timed:
                 extra["bulk_joule_heat"] = thermal.bulk_joule_heat(sol, bulk_heat, 0)
     contact_heat = meta.get("contact_joule_heat")
+    contact_drive = meta.get("contact_joule_drive")
     if contact_heat:
         from studio.core import contact_joule
 
-        arrays = sol.arrays(0)
-        contact_reference_potential = arrays.get("potential")
-        require(contact_reference_potential is not None and bulk_heat is not None,
-                "contact-joule-evidence")
+        if contact_drive:
+            predictor = path/"contact-potential.npy"
+            require(timed and predictor.is_file() and predictor.stat().st_size <= 8*len(mesh.nodes)+512,
+                    "contact-joule-predictor")
+            contact_reference_potential = np.load(predictor, allow_pickle=False)
+            require(contact_reference_potential.shape == (len(mesh.nodes),)
+                    and contact_reference_potential.dtype == np.float64
+                    and np.isfinite(contact_reference_potential).all()
+                    and contact_joule.potential_checksum(contact_reference_potential) == meta["contact_potential_sha256"],
+                    "contact-joule-predictor")
+            schedule = np.asarray(contact_drive["samples"])
+            require(schedule.ndim == 2 and schedule.shape[1] == 2 and len(schedule) >= 2
+                    and np.isfinite(schedule).all() and (np.diff(schedule[:, 0]) > 0).all(),
+                    "contact-joule-predictor")
+            reference_voltage = contact_drive["reference_voltage_V"]
+            require(np.interp(contact_drive["reference_time_s"], *schedule.T) == reference_voltage,
+                    "contact-joule-predictor")
+        else:
+            contact_reference_potential = sol.arrays(0).get("potential")
+        require(contact_reference_potential is not None and bulk_heat is not None, "contact-joule-evidence")
         staged = {entry["pair"]: entry for entry in contact_heat}
         require(staged.keys() == {entry["pair"] for entry in electrical_contacts}, "contact-joule-evidence")
         revolved = bool(meta.get("axi"))
@@ -692,11 +709,12 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                               source_fraction=transferred["source_fraction"],
                               profile_sha256=digest(transferred), **face, **{power_key: transferred[power_key]}))
         partition = "equal" if all(row["source_fraction"] == .5 for row in power) else "prescribed"
-        extra["contact_joule_heat"] = dict(pairs=power, revolved=revolved,
+        contact_report = dict(pairs=power, revolved=revolved,
                                            **({"spatial": True} if spatial else {}),
                                            potential_sha256=contact_joule.potential_checksum(contact_reference_potential),
                                            precursor_sha256=meta["contact_potential_sha256"],
                                            partition=partition, **{"total_"+power_suffix: sum(row[power_key] for row in power)})
+        extra["contact_joule_heat"] = contact_report
     reaction_scope = None
     enclosure = science.enclosure_nodes(model.component)
     if "ht" in physics:
@@ -893,10 +911,19 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             if bulk_heat is not None:
                 entry["bulk_joule_heat"] = thermal.bulk_joule_heat(sol, bulk_heat, i)
                 if contact_heat:
-                    record, potential = arrays["potential"]
-                    require(np.allclose(potential, contact_reference_potential, rtol=1e-7, atol=1e-9),
+                    potential_record, potential = arrays["potential"]
+                    ratio = 1.
+                    report = contact_report
+                    if contact_drive:
+                        voltage = float(np.interp(times[i], *schedule.T))
+                        ratio = voltage/reference_voltage if reference_voltage else 0.
+                        scaled_pairs = [dict(pair, **{power_key: pair[power_key]*ratio**2}) for pair in report["pairs"]]
+                        report = dict(report, pairs=scaled_pairs, voltage_V=voltage, voltage_table=contact_drive["table"],
+                                      reference_voltage_V=reference_voltage,
+                                      **{"total_"+power_suffix: sum(row[power_key] for row in scaled_pairs)})
+                    require(np.allclose(potential, contact_reference_potential*ratio, rtol=1e-7, atol=1e-9),
                             "contact-joule-time-drive")
-                    entry["contact_joule_heat"] = dict(extra["contact_joule_heat"], potential_sha256=record["hash"])
+                    entry["contact_joule_heat"] = dict(report, potential_sha256=potential_record["hash"])
                 if induction:
                     report = entry["bulk_joule_heat"]
                     key, _, _ = thermal.reaction_measure(sol)

@@ -630,16 +630,20 @@ class StudyRunner:
                                 options["axial_current_factor"] = self._check_axial_current(step, job, total)
                             sif_args = (self.model, self.study, step, mesh.geometry, len(mesh.nodes), step_overrides)
                             sif = build_sif(*sif_args, **options)
+                            predictor_potential = None
                             if (sif.meta.get("electrical_contacts")
                                     and {self.model.by_tag(tag).kind for tag in sif.meta["physics"]} ==
                                     {"physics.ec", "physics.ht"}):
-                                joint_heat, predictor_hash = self._contact_heat(
-                                    sif_args, sif.meta["electrical_contacts"], mesh, step, job, total)
+                                joint_heat, predictor_hash, predictor_potential = self._contact_heat(
+                                    sif_args, sif.meta["electrical_contacts"], mesh, step, job, total,
+                                    sif.meta.get("contact_joule_drive"))
                                 sif = build_sif(*sif_args, **options, contact_heat=joint_heat)
                                 sif.meta["contact_potential_sha256"] = predictor_hash
                             for w in sif.meta.get("warnings", []):
                                 self.emit("warning", w)
                             write_case(folder, mesh.to_elmer(), sif.text)
+                            if predictor_potential is not None:
+                                np.save(os.path.join(folder, "contact-potential.npy"), predictor_potential, allow_pickle=False)
                             if init is not None:
                                 shutil.copyfile(init, os.path.join(folder, "mesh", "initial.result"))
                                 label = ("archived temperature" if self.initial_restart else
@@ -742,7 +746,7 @@ class StudyRunner:
         self.emit("message", f"Solution time: {time.time() - t_start:.1f} s")
         return self.folders
 
-    def _contact_heat(self, sif_args, contacts, mesh, step, job, total):
+    def _contact_heat(self, sif_args, contacts, mesh, step, job, total, drive=None):
         import pyvista as pv
 
         dimension = self.model.component.get("sdim")
@@ -752,8 +756,9 @@ class StudyRunner:
         if not studied or self.nproc != 1:
             raise StudyRunError("Use serial stationary contact heating in 3D or a serial section study.",
                                 "failed", self.workdir)
+        time = drive["reference_time_s"] if drive else 0.
         predictor = build_sif(*sif_args, only_physics={"physics.ec"},
-                              quasi_static_time=0. if step.kind == "study.time" else None,
+                              quasi_static_time=time if step.kind == "study.time" else None,
                               axial_current_factor=self._axial_current_factor if revolved else None)
         self.emit("message", f"{step.label}: resolving the electrical potential on both contact sides")
         with tempfile.TemporaryDirectory(prefix="contact-potential-", dir=self.workdir) as folder:
@@ -773,7 +778,7 @@ class StudyRunner:
                 heat = [contact_joule.profile(mesh, potential, row, revolved=revolved) for row in contacts]
             except ValueError as error:
                 raise StudyRunError(str(error), "failed", folder) from error
-            return heat, contact_joule.potential_checksum(potential)
+            return heat, contact_joule.potential_checksum(potential), potential.copy() if drive else None
 
     @property
     def nproc(self) -> int:

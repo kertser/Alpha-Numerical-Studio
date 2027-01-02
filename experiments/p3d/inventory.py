@@ -933,6 +933,30 @@ def record_spatial_contact_joule_heat(rows):
                               "the exterior heat balance in watts.")
 
 
+
+def record_scheduled_resistive_contact(rows):
+    for key in ("node:pair.identity", "node:physics.ec", "node:physics.ht", "node:mp.jh", "node:study.time",
+                "node:func.interp", "node:ec.pot", "node:results.derived", "register:P2"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "studio/core/contact_joule.py", "studio/core/sif.py", "studio/core/study_runner.py",
+            "studio/engineering/native.py", "web/src/Science.tsx"]))
+        row["scientific"] = " and ".join(dict.fromkeys(filter(None, (
+            *(row["scientific"] or "").split(" and "),
+            "experiments/p3d/test_handoff.py::test_joule_heating_through_paired_thermal_contact[2D]"))))
+        row["interaction"] = " and ".join(filter(None, (row["interaction"],
+            "experiments/p3d/design-review/p3d-scheduled-resistive-joule.png")))
+        for phrase in ("More general spatial heat distributions and scheduled electrical drives with resistive contacts remain open.",
+                       "Spatial contact heat deposition and scheduled electrical drives with resistive contacts remain open."):
+            row["limitation"] = row["limitation"].replace(phrase, "")
+        row["limitation"] += (" A common prescribed voltage table and spatially uniform contact heat are supported "
+                              "for linear electrical conduction in transient sections. The native thermal source "
+                              "follows the square of the drive. Each output verifies the native potential against "
+                              "the archived reference, and the planar control closes the discrete thermal energy balance. "
+                              "Scheduled current, independent biases, nonuniform scheduled contact loading and timed "
+                              "spatial deposition remain open.")
+
+
 def record_scheduled_joule_drive(rows):
     for key in ("node:physics.ec", "node:mp.jh", "node:study.time", "node:func.interp",
                 "node:ec.pot", "feature:ec.pot", "node:ec.ncd", "feature:ec.ncd", "node:results.derived"):
@@ -4126,6 +4150,7 @@ def inventory(main, extended, baseline):
     record_contact_heat_partition(ledger["rows"])
     record_transient_contact_joule_heat(ledger["rows"])
     record_spatial_contact_joule_heat(ledger["rows"])
+    record_scheduled_resistive_contact(ledger["rows"])
     record_finite_volume_ratio(ledger["rows"])
     record_scheduled_joule_drive(ledger["rows"])
     record_native_joule_source(ledger["rows"])

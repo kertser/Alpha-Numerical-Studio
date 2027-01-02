@@ -388,6 +388,9 @@ type ContactJouleHeatReport = {
     area_m2?: number; maximum_trace_error_V?: number }[]
   revolved?: boolean
   spatial?: boolean
+  voltage_table?: string
+  voltage_V?: number
+  reference_voltage_V?: number
   total_W_per_m?: number
   total_W?: number
   potential_sha256: string
@@ -4625,12 +4628,14 @@ function ContactJouleHeat({ report, source }: { report: ContactJouleHeatReport; 
       'precursor_potential_sha256', 'profile_sha256', 'pair', 'source_' + entities, 'destination_' + entities,
       ...['contact_power', 'source_heat', 'destination_heat', 'total_contact_heat', 'total_outward',
         'balance_residual'].map(name => name + suffix), 'reaction_' + entities, 'source_heat_fraction', 'time_s',
-      ...(report.spatial ? ['contact_area_m2', 'maximum_trace_error_V'] : [])]
+      ...(report.spatial ? ['contact_area_m2', 'maximum_trace_error_V'] : []),
+      ...(report.voltage_table ? ['voltage_table', 'voltage_V', 'reference_voltage_V'] : [])]
     const rows = report.pairs.map(pair => [source.run, source.revision, source.artifact, source.mesh_hash,
       report.potential_sha256, report.precursor_sha256, pair.profile_sha256, pair.pair, pair.source.join(' '),
       pair.destination.join(' '), power(pair), power(pair)*fraction(pair), power(pair)*(1-fraction(pair)), total,
       outward ?? '', residual ?? '', report.reaction_boundaries?.join(' ') ?? '', fraction(pair), time ?? '',
-      ...(report.spatial ? [pair.area_m2, pair.maximum_trace_error_V] : [])])
+      ...(report.spatial ? [pair.area_m2, pair.maximum_trace_error_V] : []),
+      ...(report.voltage_table ? [report.voltage_table, report.voltage_V, report.reference_voltage_V] : [])])
     const csv = [columns, ...rows].map(values => values.map(csvCell).join(',')).join('\r\n')
     download(new Blob([csv], { type: 'text/csv' }), source.run + '-contact-joule-heat.csv')
   }
@@ -4641,6 +4646,7 @@ function ContactJouleHeat({ report, source }: { report: ContactJouleHeatReport; 
   return <PropertySection title="Contact Joule heat">
     <PropertyFacts rows={[
       ['Total heat generated at contacts', describe(total) + ' ' + unit],
+      ...(report.voltage_V !== undefined ? [['Drive voltage', describe(report.voltage_V) + ' V'] as [string, string]] : []),
       ...report.pairs.flatMap((pair): [string, string][] => fraction(pair) === .5
         ? [[pair.label + ' · each side', describe(power(pair)/2) + ' ' + unit]]
         : [
