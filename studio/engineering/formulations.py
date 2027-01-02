@@ -26,7 +26,7 @@ ROUTES = {
                    dimension=2, element="quadrilateral4"),
     "beam": Route("Timoshenko beam · BeamSolver3D", ("E", "nu", "rho"), ("beam.fixed", "beam.tip"),
                   ("beam_displacement", "beam_rotation"), "experiments/p3d/test_beam.py",
-                  "A straight beam with a constant section, end or uniform line loads, and one fixed end.",
+                  "A straight beam with a constant section and one fixed end. Stationary point or uniform line loads and unloaded eigenfrequency.",
                   dimension=1, element="line2"),
     "mf": Route("Planar magnetic fields · MagnetoDynamics2D", ("mur", "sigma"),
                 ("mf.pot", "mf.pmc"), ("flux_density", "magnetic_potential", "current_density"),

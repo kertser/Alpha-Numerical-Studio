@@ -456,6 +456,7 @@ export type Job = {
     heat_monitors?: HeatMonitorArchive[]
     series?: (Dataset & {
       acoustic_power?: AcousticPowerReport
+      beam_translation_negligible?: boolean
       pde_diffusion?: PdeDiffusionReport
       circuit?: Branch[]
       thermal_reaction?: HeatReaction
@@ -781,6 +782,7 @@ const active = (state: string) => ['running', 'queued', 'stopping', 'unknown'].i
 
 function ModeSettings({
   plate,
+  beam,
   section,
   axial,
   study,
@@ -790,13 +792,15 @@ function ModeSettings({
   commit,
 }: Pick<Props, 'dirty' | 'commit' | 'locked'> & {
   plate: boolean
+  beam: boolean
   section: boolean
   axial: boolean
   study: string
   settings: NonNullable<Info['eigen']>
 }) {
   const [draftAnalysis, setAnalysis] = useState(settings.analysis)
-  const analysis = plate || axial ? 'modal' : draftAnalysis
+  const unloaded = plate || beam || axial
+  const analysis = unloaded ? 'modal' : draftAnalysis
   return (
     <form
       className="scienceFields"
@@ -814,10 +818,10 @@ function ModeSettings({
       }}
     >
       <fieldset className="engineering-form" disabled={locked}>
-        <legend>{plate ? 'Plate modes · unloaded' : axial ? 'Section modes · unloaded' :
+        <legend>{plate ? 'Plate modes · unloaded' : beam ? 'Beam modes · unloaded' : axial ? 'Section modes · unloaded' :
           section ? 'Planar modes and stability' : 'Structural modes · fixed supports'}</legend>
         {axial && <p>Axisymmetric modes are uniform around the axis.</p>}
-        {!plate && !axial && (
+        {!unloaded && (
           <EngineeringField label="Analysis">
             <select value={analysis} onChange={(e) => setAnalysis(e.target.value as typeof analysis)}>
               <option value="modal">Unloaded eigenfrequency</option>
@@ -1769,6 +1773,8 @@ export function Science({
           ))}
         </select>
       </EngineeringField>
+      {series[frame].beam_translation_negligible &&
+        <small>The centerline barely moves in this mode. Plot Beam mode rotation to inspect twist.</small>}
     </div>
   )
   return (
@@ -3282,6 +3288,7 @@ export function Science({
                 {area === 'Study' && info.eigen && info.study && (
                   <ModeSettings
                     plate={info.route === 'plate'}
+                    beam={info.route === 'beam'}
                     section={planar && info.route === 'solid'}
                     axial={axial}
                     key={JSON.stringify(info.eigen)}

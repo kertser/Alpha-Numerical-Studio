@@ -985,9 +985,9 @@ def sync_frequencies(model):
 def sync_modes(model):
     step = model.studies()[0].child("study.eigen")
     route = formulations.route(model)
-    require(route in ("solid", "plate"), "unsupported-combination")
-    if route == "plate":
-        require(step.get("analysis") == "modal", "unloaded-plate-required")
+    require(route in ("solid", "plate", "beam"), "unsupported-combination")
+    if route in ("plate", "beam"):
+        require(step.get("analysis") == "modal", f"unloaded-{route}-required")
     else:
         require(not model.component.child("physics.solid").get("nlgeom"), "stationary-required")
         require(model.component.get("sdim") != "2Daxi" or step.get("analysis") == "modal", "unloaded-axisymmetric-required")
@@ -1206,7 +1206,7 @@ def add_interface(model, kind):
         require(not active and kind == "shell" or active == ["shell"] and kind == "stationary",
                 "unsupported-shell-interface")
     elif dimension == "1D":
-        require(not active and kind == "beam" or active == ["beam"] and kind == "stationary",
+        require(not active and kind == "beam" or active == ["beam"] and kind in ("stationary", "eigen"),
                 "unsupported-linear-interface")
     elif dimension == "2Daxi":
         require(coupled
@@ -2069,8 +2069,8 @@ def study_alternatives(model, scope):
     active = [ph.kind[8:] for ph in builder.physics_nodes(model)]
     finite = "solid" in active and comp.child("physics.solid").get("nlgeom")
     options = study_options(active, dimension, finite)
-    if active == ["solid"] and "freq" in options:
-        if scope and not conforming_domains(scope):
+    if active == ["beam"] or active == ["solid"] and "freq" in options:
+        if active == ["solid"] and scope and not conforming_domains(scope):
             options = ["stationary"]
         return [dict(kind=target, **({"blocked": "Clear the parameter sweep to switch study type."}
                                     if study.meta.get("sweep", {}).get("axes") else {}))
@@ -3546,6 +3546,8 @@ def issues(state, model, refs=None):
             problems.append("Select exactly one endpoint in Fixed End.")
         if len(loaded) > 1 or set(loaded).intersection(fixed):
             problems.append("Apply the force and moment at the endpoint opposite the clamp.")
+        if modal and kinds.intersection(("beam.tip", "beam.line_load")):
+            problems.append("Remove or deactivate the point and line loads for unloaded beam modes.")
     elif route == "plate":
         plate = comp.child("physics.plate")
         if not plate.child("plate.lemm").meta.get("configured"):
@@ -4003,9 +4005,10 @@ STUDY_TITLES = {"stationary": "Stationary study", "time": "Time Dependent", "fre
 
 def study_options(interfaces, dimension, finite=False):
     interfaces = tuple(interfaces)
-    if dimension in ("1D", "2Dsurf"):
-        expected = "beam" if dimension == "1D" else "shell"
-        return ["stationary"] if interfaces == (expected,) else []
+    if dimension == "1D":
+        return ["stationary", "eigen"] if interfaces == ("beam",) else []
+    if dimension == "2Dsurf":
+        return ["stationary"] if interfaces == ("shell",) else []
     if interfaces == ("tds", "tds") and not transient_pair(interfaces, dimension):
         return []
     active = frozenset(interfaces)

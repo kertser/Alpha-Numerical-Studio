@@ -133,3 +133,72 @@ def test_uniform_line_load_on_cantilever(tmp_path):
             errors.append(abs(beam["tip_displacement_m"][1]-deflection))
             print(job["run"], beam["tip_displacement_m"], beam["tip_rotation_rad"], errors[-1], flush=True)
         assert errors[1] < .15*errors[0]
+
+
+def test_unloaded_beam_modes(tmp_path):
+    from studio.engineering.fields import field_record, solution_archive
+
+    length, youngs, density, area = .6, 70e9, 2700., 216e-6
+    i2, i3, torsional = 2592e-12, 5832e-12, 5000e-12
+    project = tmp_path/"beam-modes"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.edit("guided-model", dimension="1D", interfaces=["beam"], study="stationary")
+        a.insert("line", x1="600[mm]")
+        a.prepare()
+        a.assign("material", [1], E="70[GPa]", nu=".27", rho="2700[kg/m^3]")
+        a.assign("beam.section", A="216[mm^2]", I2="2592[mm^4]", I3="5832[mm^4]", J="5000[mm^4]",
+                 kappa="5/6", nx="0", ny="1", nz="0")
+        a.assign("beam.fixed", [1])
+        load = a.assign("beam.line_load", [1], qx="0", qy="-10[N/m]", qz="0")
+        a.size("12.5[mm]")
+        view = a.science()
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        a.edit("change-study", study=view["study"], kind="eigen")
+        assert "unloaded beam modes" in str(a.science()["diagnostics"])
+        a.edit("remove-input", node=load)
+        a.edit("configure-eigen", study=view["study"], modes=8, analysis="modal", shift="0[Hz]")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        assert view["mesh"] == mesh["run"]
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+    with Service(project) as service:
+        result = Author(service).call("run", run=job["run"])["result"]
+        frames = result["series"]
+        frequencies = [frame["source"]["quantity"]["frequency_Hz"] for frame in frames]
+        analytical = [root**2*np.sqrt(youngs*i/(density*area))/(2*np.pi*length**2)
+                      for root in (1.875104068711961, 4.694091132974175) for i in (i2, i3)]
+        np.testing.assert_allclose(frequencies[:4], analytical, rtol=.006)
+        assert sorted(frequencies) == frequencies
+        twist, = [i for i, frame in enumerate(frames) if frame.get("beam_translation_negligible")]
+        shear = youngs/(2*(1+.27))
+        np.testing.assert_allclose(frequencies[twist], np.sqrt(shear*torsional/(density*(i2+i3)))/(4*length), rtol=.0001)
+        source = result["source"]
+        address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        blob = service.artifact(address)
+        with solution_archive(blob, source) as archive:
+            coordinates = archive.topo.nodes[:, 0]*archive.scale
+            clamp, tip = np.argmin(coordinates), np.argmax(coordinates)
+            for index, lateral in ((0, 2), (1, 1), (twist, None)):
+                records, values = zip(*(field_record(archive, key, job["intent"]["component"], index, with_array=True)
+                                        for key in ("beam_mode", "beam_rotation_mode")), strict=True)
+                assert list(records) == frames[index]["fields"]
+                assert all(record["unit"] == "a.u." for record in records)
+                translation, rotation = values
+                np.testing.assert_array_equal(translation[clamp], np.zeros(3))
+                np.testing.assert_array_equal(rotation[clamp], np.zeros(3))
+                if lateral is None:
+                    exact = np.sin(np.pi*coordinates/(2*length))
+                    np.testing.assert_allclose(rotation[:, 0]/rotation[tip, 0], exact, atol=1e-9)
+                    assert np.linalg.norm(translation) < 1e-8*length*np.linalg.norm(rotation)
+                else:
+                    assert np.argmax(np.abs(translation[tip])) == lateral
+                    assert np.abs(translation[tip, lateral]) == np.abs(translation[:, lateral]).max()
+        scene = dict(address, op="scene", revision=job["revision"])
+        bent = manifest(render_data(service, Scene(**scene, frame=0, deformation=dict(scale="auto", phase_deg=0, outline=True))))
+        twisted = manifest(render_data(service, Scene(**scene, frame=twist)))
+        assert bent["elementFamily"] == "line2" and bent["referenceLines"] > 0
+        assert bent["deformationField"] == "beam_mode"
+        assert "deformationField" not in twisted
+        assert twisted["source"]["field_hash"] == frames[twist]["source"]["field_hash"]
+        print(job["run"], frequencies, "torsion mode", twist+1, flush=True)

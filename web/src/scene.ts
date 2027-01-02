@@ -113,7 +113,7 @@ type ModalQuantity = Omit<Source['quantity'], 'study' | 'frame' | 'field' | 'uni
   mode: number
   frequency_Hz?: number
   load_factor?: number
-  field: 'mode_norm' | 'plate_mode' | 'nodal'
+  field: 'mode_norm' | 'beam_mode_norm' | 'plate_mode' | 'nodal'
   unit: 'a.u.'
 }
 type TimedQuantity = Omit<Source['quantity'], 'configuration' | 'study' | 'frame' | 'field' | 'unit'> & {
@@ -199,6 +199,7 @@ export function fieldTitle(source?: FieldSource | null): string {
   if (source?.quantity.field === 'displacement_amplitude') return 'Displacement amplitude'
   if (source?.quantity.field === 'plate_mode') return 'Plate mode · signed deflection'
   if (source?.quantity.field === 'mode_norm') return 'Mode shape magnitude'
+  if (source?.quantity.field === 'beam_mode_norm') return 'Beam mode displacement · Magnitude'
   if (source?.quantity.field === 'terminal_potential') return 'Unit terminal potential'
   if (source?.quantity.field === 'deflection') return 'Plate deflection'
   if (source?.quantity.field === 'flux_density') return 'Magnetic flux density magnitude'
@@ -293,7 +294,7 @@ export type Manifest = Geometry &
     nativePlanarEdges?: boolean
     nativeHexEdges?: boolean
     plotEvaluation?: Evaluation
-    deformationField?: 'shell_displacement' | 'beam_displacement' | 'displacement' | 'mode_shape' | 'displacement_phasor' | 'deflection' | 'plate_mode'
+    deformationField?: 'shell_displacement' | 'beam_displacement' | 'beam_mode' | 'displacement' | 'mode_shape' | 'displacement_phasor' | 'deflection' | 'plate_mode'
     deformationFactor?: number
     referenceLines?: number
     surface?: 'boundary' | 'domain'
@@ -647,6 +648,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
             'shell_displacement_norm:m',
             'deflection:m',
             'mode_norm:a.u.',
+            'beam_mode_norm:a.u.',
             'plate_mode:a.u.',
             'pressure_amplitude:Pa',
             'az_amplitude:Wb/m',

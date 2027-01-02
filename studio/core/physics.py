@@ -613,7 +613,7 @@ def _beam_line_load(n, ctx, d):
 
 def _beam_solvers(ph, ctx):
     s = {"Equation": "Beam equations", "Procedure": ("BeamSolver3D", "TimoshenkoSolver"),
-         "Displace Mesh": False, "Calculate Loads": True}
+         "Displace Mesh": False, "Calculate Loads": ctx.step.kind != "study.eigen"}
     s.update(ctx.solver_settings(ph, nonlin(maxit=1)))
     return [s]
 
@@ -639,7 +639,7 @@ feature("beam.tip", "Point Force and Moment", "tip", "feature_boundary", "bounda
         description="Forces and moments are entered in global coordinates at a beam endpoint.")
 
 define_physics(PhysicsDef(
-    "beam", "Beam", "physics_solid", "Structural Mechanics", dims=("1D",), studies=("stationary",),
+    "beam", "Beam", "physics_solid", "Structural Mechanics", dims=("1D",), studies=("stationary", "eigen"),
     order="1", orders=("1",), depvars={},
     defaults=[("beam.section", "domain")], domain=["beam.section", "beam.line_load"], boundary=["beam.fixed", "beam.tip"],
     mat_props=["E", "nu", "rho"], solvers=_beam_solvers, plots=lambda ph, sd, study: [],

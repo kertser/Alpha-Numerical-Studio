@@ -26,6 +26,7 @@ const nativeField = new Map<string, [field: string, quantity: string]>([
   ['pressure_amplitude', ['acoustic_phasor', 'Magnitude']],
   ['az_amplitude', ['az_phasor', 'Magnitude']],
   ['mode_norm', ['mode_shape', 'Magnitude']],
+  ['beam_mode_norm', ['beam_mode', 'Magnitude']],
 ])
 
 // A native plot may have no postprocessing evaluation. Resolve its catalogue
@@ -83,6 +84,8 @@ const catalogue = new Map<string, Description>([
   ['shell_radial_displacement', ['Shell radial displacement', 'uᵣ', 'cylindrical shell radial expansion']],
   ['shell_director_change', ['Change in shell director', 'Δn', 'shell normal change']],
   ['beam_displacement', ['Beam displacement', 'u', 'beam deflection translation magnitude']],
+  ['beam_mode', ['Beam mode displacement', 'u', 'eigenmode bending translation']],
+  ['beam_rotation_mode', ['Beam mode rotation', 'theta', 'eigenmode torsion twist']],
   ['beam_rotation', ['Beam rotation', 'θ', 'beam slope rotation']],
   ['mode_shape', ['Mode shape', 'solid.u_vec', 'eigenmode']],
   ['flux_density', ['Magnetic flux density', 'mf.normB', 'B']],

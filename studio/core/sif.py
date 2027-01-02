@@ -1156,14 +1156,15 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
         meta["neig"] = neig
         for s in solvers:
             pid = None if s.post or s.physics is None else physics_def(s.physics.kind).id
-            if pid in ("solid", "plate"):
+            if pid in ("solid", "plate", "beam"):
                 s.keywords["Eigen Analysis"] = True
                 s.keywords["Eigen System Values"] = neig
                 s.keywords["Eigen System Select"] = "Smallest Magnitude"
                 # Elmer 26.2's ARPACK default (a Krylov space of about 2*neig) skips modes when few are asked for:
                 # a fixed-free rod with neig = 2 returned 1 and 5 times the first frequency, missing the 3rd.
                 # A larger space makes the lowest neig modes the ones returned.
-                ncv = lanczos_vectors(neig, ctx.sdim * max(ctx.n_nodes, 1))
+                dofs = 6 if pid == "beam" else ctx.sdim
+                ncv = lanczos_vectors(neig, dofs * max(ctx.n_nodes, 1))
                 if ncv:
                     s.keywords["Eigen System Lanczos Vectors"] = ncv
                 s.keywords["Eigen System Convergence Tolerance"] = 1e-9

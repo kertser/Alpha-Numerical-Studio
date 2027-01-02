@@ -1888,6 +1888,27 @@ def record_beam_line_load(rows):
         row["limitation"] += " " + limitation
 
 
+def record_beam_modes(rows):
+    for key in ("node:physics.beam", "node:study.eigen", "node:results.datasets", "node:plot.deform", "register:P3"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row.get("implementation", []) + [
+            "studio/core/physics.py", "studio/core/sif.py", "studio/engineering/fields.py",
+            "studio/engineering/native.py", "web/scene.py", "web/src/Science.tsx"]))
+        row["scientific"] = " and ".join(filter(None, (row["scientific"],
+            "experiments/p3d/test_beam.py::test_unloaded_beam_modes")))
+        row["interaction"] = " and ".join(filter(None, (row["interaction"],
+            "experiments/p3d/design-review/p3d-beam-flexural-mode.png and "
+            "experiments/p3d/design-review/p3d-beam-torsional-mode.png")))
+        if key == "register:P3":
+            row.update(state="Partially qualified", ui="Beam Eigenfrequency and Results")
+        row["limitation"] = row.get("limitation", "").replace("beam dynamics and shells remain open.",
+                                                      "forced and transient beam dynamics remain open.")
+        row["limitation"] += (" Unloaded cantilever eigenfrequencies use consistent native Timoshenko mass. "
+                              "Results retains Cartesian displacement and rotation for every mode, with arbitrary "
+                              "amplitudes. Pure twist uses the rotation field when the centerline motion is negligible. "
+                              "Prestress, buckling and more general restraints remain open for the beam route.")
+
+
 def record_offset_sensor_arm(rows):
     for key in ("file:tools/dev_manager.py", "node:geom.line", "node:physics.beam", "node:beam.tip", "node:results.derived"):
         row = rows[key]
@@ -4198,6 +4219,7 @@ def inventory(main, extended, baseline):
     record_seating_shoe(ledger["rows"])
     record_stationary_beam(ledger["rows"])
     record_beam_line_load(ledger["rows"])
+    record_beam_modes(ledger["rows"])
     record_offset_sensor_arm(ledger["rows"])
     record_cylindrical_shell(ledger["rows"])
     return ledger
