@@ -101,9 +101,9 @@ type HarmonicQuantity = Omit<Source['quantity'], 'study' | 'frame' | 'field' | '
   frequency_Hz: number
   frame: number
 } & (
-    | { field: 'displacement_amplitude' | 'nodal'; unit: 'm' }
+    | { field: 'displacement_amplitude' | 'beam_displacement_amplitude' | 'nodal'; unit: 'm' }
     | { field: 'az_amplitude' | 'nodal'; unit: 'Wb/m' }
-    | { field: 'nodal'; unit: 'T' | 'A/m' | 'A/m^2' | 'W/m^3' | 'm/s' | 'm/s^2' | 'W/m^2' | 'K' }
+    | { field: 'nodal'; unit: 'T' | 'A/m' | 'A/m^2' | 'W/m^3' | 'm/s' | 'm/s^2' | 'W/m^2' | 'K' | 'rad' }
     | { field: 'nodal'; unit: 'dB' }
     | { field: 'pressure_amplitude' | 'nodal'; unit: 'Pa' }
   )
@@ -294,7 +294,7 @@ export type Manifest = Geometry &
     nativePlanarEdges?: boolean
     nativeHexEdges?: boolean
     plotEvaluation?: Evaluation
-    deformationField?: 'shell_displacement' | 'beam_displacement' | 'beam_mode' | 'displacement' | 'mode_shape' | 'displacement_phasor' | 'deflection' | 'plate_mode'
+    deformationField?: 'shell_displacement' | 'beam_displacement' | 'beam_mode' | 'displacement' | 'mode_shape' | 'displacement_phasor' | 'beam_displacement_phasor' | 'deflection' | 'plate_mode'
     deformationFactor?: number
     referenceLines?: number
     surface?: 'boundary' | 'domain'
@@ -654,6 +654,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
             'pressure_amplitude:Pa',
             'az_amplitude:Wb/m',
             'displacement_amplitude:m',
+            'beam_displacement_amplitude:m',
           ].includes(s.quantity.field + ':' + s.quantity.unit)) ||
       s.quantity.frame !== expected.source.quantity.frame ||
       s.quantity.study !== expected.source.quantity.study ||
@@ -674,7 +675,7 @@ export async function readScene(raw: ArrayBuffer, expected: Layer) {
               !['W/m^3:eddy_loss', 'K:temperature', 'T:flux_density_phasor', 'A/m:magnetic_field_phasor',
                 'm/s:acoustic_velocity', 'm/s:solid_velocity_phasor', 'm/s^2:solid_acceleration_phasor',
                 'W/m^2:active_intensity', 'W/m^2:reactive_intensity',
-                'A/m^2:current_density_phasor'].includes(s.quantity.unit + ':' + s.evaluation?.field)))
+                'A/m^2:current_density_phasor', 'rad:beam_rotation_phasor'].includes(s.quantity.unit + ':' + s.evaluation?.field)))
         : s.quantity.study === 'eigen'
           ? expected.source.quantity.study !== 'eigen' ||
             s.quantity.mode !== expected.source.quantity.mode ||

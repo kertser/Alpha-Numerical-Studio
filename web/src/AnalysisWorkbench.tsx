@@ -275,7 +275,7 @@ function Coordinates({ spec, change }: { spec: ProfileAnalysis; change: (next: P
     const electromagnetic = magneticVector(spec.source.field)
     const tensor = spec.source.field === 'elastic_stress_phasor'
     const vector = electromagnetic || ['displacement_phasor', 'solid_velocity_phasor', 'solid_acceleration_phasor',
-      'acoustic_velocity'].includes(spec.source.field)
+      'acoustic_velocity', 'beam_displacement_phasor', 'beam_rotation_phasor'].includes(spec.source.field)
     const components = tensor ? (['xx', 'yy', 'zz', 'xy', 'yz', 'xz'] as const)
       : vector ? (['x', 'y', 'z'] as const) : []
     const component = spec.phasor_axis ?? components.find(axis =>

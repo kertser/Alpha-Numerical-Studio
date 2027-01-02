@@ -977,7 +977,7 @@ def prepare(state, model, scene):
 def sync_frequencies(model):
     step = model.studies()[0].child("study.freq")
     route = formulations.route(model)
-    require(route in ("solid", "acpr", "mf") or induction_interfaces(model), "unsupported-combination")
+    require(route in ("solid", "beam", "acpr", "mf") or induction_interfaces(model), "unsupported-combination")
     require(route != "solid" or not model.component.child("physics.solid").get("nlgeom"), "stationary-required")
     frequencies = step.meta.get("frequencies", ["500[Hz]"])
     env = modeling.parameters(model)
@@ -1211,7 +1211,7 @@ def add_interface(model, kind):
         require(not active and kind == "shell" or active == ["shell"] and kind == "stationary",
                 "unsupported-shell-interface")
     elif dimension == "1D":
-        require(not active and kind == "beam" or active == ["beam"] and kind in ("stationary", "eigen"),
+        require(not active and kind == "beam" or active == ["beam"] and kind in ("stationary", "freq", "eigen"),
                 "unsupported-linear-interface")
     elif dimension == "2Daxi":
         require(coupled
@@ -3567,6 +3567,8 @@ def issues(state, model, refs=None):
             problems.append("Apply the force and moment at the endpoint opposite the clamp.")
         if modal and kinds.intersection(("beam.tip", "beam.line_load")):
             problems.append("Remove or deactivate the point and line loads for unloaded beam modes.")
+        if harmonic and int(study.get("np", 1) or 1) != 1:
+            issue("Use one solver process for beam frequency response.", "beam-frequency-serial", node=study)
     elif route == "plate":
         plate = comp.child("physics.plate")
         if not plate.child("plate.lemm").meta.get("configured"):
@@ -4026,7 +4028,7 @@ STUDY_TITLES = {"stationary": "Stationary study", "time": "Time Dependent", "fre
 def study_options(interfaces, dimension, finite=False):
     interfaces = tuple(interfaces)
     if dimension == "1D":
-        return ["stationary", "eigen"] if interfaces == ("beam",) else []
+        return ["stationary", "freq", "eigen"] if interfaces == ("beam",) else []
     if dimension == "2Dsurf":
         return ["stationary"] if interfaces == ("shell",) else []
     if interfaces == ("tds", "tds") and not transient_pair(interfaces, dimension):

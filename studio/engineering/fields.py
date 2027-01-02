@@ -51,6 +51,8 @@ EM_VECTORS = {
 }
 HARMONIC_MAGNETICS = ({"mf"}, {"mf", "cir"}, {"mf", "ht"})
 VECTOR_PARTS = ["Re x", "Re y", "Re z", "Im x", "Im y", "Im z"]
+BEAM_PHASORS = {"beam_displacement_phasor": ("u", "m", VECTOR_PARTS),
+                "beam_rotation_phasor": ("theta", "rad", VECTOR_PARTS)}
 ACOUSTIC_VECTORS = {
     "acoustic_velocity": ("acpr.v", "m/s", VECTOR_PARTS),
     "active_intensity": ("acpr.I", "W/m^2", XYZ),
@@ -61,7 +63,7 @@ HARMONIC_KINEMATICS = {
     "solid_acceleration_phasor": ("solid.a", "m/s^2", VECTOR_PARTS),
 }
 HARMONIC_FORMULA = {"solid_velocity_phasor": "v = iωU", "solid_acceleration_phasor": "a = −ω²U"}
-PHASOR_VECTORS = set(EM_VECTORS) | {"displacement_phasor", "acoustic_velocity", *HARMONIC_KINEMATICS}
+PHASOR_VECTORS = set(EM_VECTORS) | {"displacement_phasor", "acoustic_velocity", *BEAM_PHASORS, *HARMONIC_KINEMATICS}
 SCATTERING = {
     "incident_phasor": ("acpr.p_i", "Pa", ["Real", "Imaginary"]),
     "scattered_phasor": ("acpr.p_s", "Pa", ["Real", "Imaginary"]),
@@ -71,7 +73,7 @@ SPECIES_FIELDS = {"c": "concentration", "c2": "concentration_c2"}
 
 POINT = {**{name: (symbol, "mol/m^3", []) for symbol, name in SPECIES_FIELDS.items()},
          **{name: (alias, unit, XYZ) for name, (_, _, _, alias, unit) in TRANSPORT.items()},
-         **BEAM_FIELDS, **BEAM_MODES, **beam.SECTION_FIELDS, **SHELL_FIELDS, **thermal.QUANTITIES, **plate.QUANTITIES, **strain.QUANTITIES, **solid_motion.QUANTITIES, **electric.QUANTITIES, **ion_flux.QUANTITIES, **flow_gradients.PRESSURES, **flow_gradients.QUANTITIES, **SCATTERING, **ACOUSTIC_VECTORS, **HARMONIC_KINEMATICS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
+         **BEAM_FIELDS, **BEAM_MODES, **BEAM_PHASORS, **beam.SECTION_FIELDS, **SHELL_FIELDS, **thermal.QUANTITIES, **plate.QUANTITIES, **strain.QUANTITIES, **solid_motion.QUANTITIES, **electric.QUANTITIES, **ion_flux.QUANTITIES, **flow_gradients.PRESSURES, **flow_gradients.QUANTITIES, **SCATTERING, **ACOUSTIC_VECTORS, **HARMONIC_KINEMATICS, **MAGNETIC, **{key: (alias, unit, VECTOR_PARTS) for key, (alias, _, unit) in EM_VECTORS.items()}, "az_phasor": ("mf.Az", "Wb/m", ["Real", "Imaginary"]),
          "eddy_loss": ("mf.Q_loss", "W/m^3", []), JOULE_SOURCE: ("ec.Qrh", "W/m^3", []),
          **plasticity.QUANTITIES,
          "plate_mode": ("plate.w", "a.u.", []), "deflection": ("plate.w", "m", []), "rotation_x": ("plate.thx", "rad", []),
@@ -134,14 +136,18 @@ def require_native_order(points, nodes, scale):
     require(span > 0 and np.all(np.abs(points/scale - nodes) <= tolerance), "field-mismatch")
 
 
-def displacement_phasor(sol, frame):
-    parts = ("displacement", "displacement im")
+def native_vector_phasor(sol, frame, variable):
+    parts = (variable, variable + " im")
     # Solution normalizes version-specific HarmonicMode1 suffixes.
     arrays = sol.arrays(frame)
     require(sol.kind == "study.freq" and all(k in arrays and
             arrays[k].shape == (len(sol.topo.nodes), 3) and arrays[k].dtype == np.float64
             for k in parts), "field-mismatch")
     return np.column_stack([arrays[k] for k in parts])
+
+
+def displacement_phasor(sol, frame):
+    return native_vector_phasor(sol, frame, "displacement")
 
 
 def is_harmonic_solid(sol):
@@ -179,6 +185,9 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         observed = PHYSICS["pde"].depvars["u"][2]
     elif name in BEAM_MODES:
         require(sol.sdim == 1 and sol.physics_kinds == ("beam",) and sol.kind == "study.eigen", "field-mismatch")
+        observed = unit
+    elif name in BEAM_PHASORS:
+        require(sol.sdim == 1 and sol.physics_kinds == ("beam",) and sol.kind == "study.freq", "field-mismatch")
         observed = unit
     elif name in BEAM_FIELDS or name in beam.SECTION_FIELDS or name in SHELL_FIELDS:
         dimension, physics = (2, "shell") if name in SHELL_FIELDS else (1, "beam")
@@ -359,9 +368,10 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
             layout += f" · {wave['direction']} · {wave['amplitude_Pa']:g} Pa · {wave['speed_m_s']:g} m/s"
             if name == "scattered_level":
                 array = 20 * np.log10(np.maximum(np.hypot(*array.T) / np.sqrt(2), 1e-30) / 20e-6)
-    elif name == "displacement_phasor":
-        layout = "Elmer displacement and displacement im"
-        array = displacement_phasor(sol, frame)
+    elif name in BEAM_PHASORS or name == "displacement_phasor":
+        variable = alias if name in BEAM_PHASORS else "displacement"
+        layout = f"Elmer {variable} and {variable} im"
+        array = native_vector_phasor(sol, frame, variable)
     elif name in HARMONIC_KINEMATICS:
         require(is_harmonic_solid(sol), "field-mismatch")
         array, layout = harmonic_kinematics(displacement_phasor(sol, frame), sol.frames[frame].value)[name]
@@ -2060,7 +2070,7 @@ def shape_field(frame):
     for item in frame.get("fields", ()):
         if ((item["dimension"] in (2, 3) and item["name"] in ("displacement", "mode_shape", "displacement_phasor"))
                 or (item["dimension"] == 2 and item["name"] in ("deflection", "plate_mode", "shell_displacement"))
-                or (item["dimension"] == 1 and item["name"] in ("beam_displacement", "beam_mode"))):
+                or (item["dimension"] == 1 and item["name"] in ("beam_displacement", "beam_mode", "beam_displacement_phasor"))):
             return item
 
 
@@ -2070,13 +2080,13 @@ def deformed_surface(cmd, result, blob, xyz, scale, phase_deg):
         plate = record["name"] in ("deflection", "plate_mode")
         shell = record["name"] == "shell_displacement"
         section = sol.sdim == 2 and not plate and not shell
-        beam = record["name"] in ("beam_displacement", "beam_mode")
+        beam = record["name"] in ("beam_displacement", "beam_mode", "beam_displacement_phasor")
         require(not sol.moving and sol.sdim == (1 if beam else 2 if plate or section or shell else 3) and len(xyz) == len(values),
                 "deformation-unavailable")
         if plate:
             require(phase_deg == 0 and values.ndim == 1, "deformation-unavailable")
             values = np.column_stack((np.zeros((len(values), 2)), values))
-        elif record["name"] == "displacement_phasor":
+        elif record["name"] in ("displacement_phasor", "beam_displacement_phasor"):
             # Re(U exp(i omega t)); the selected phase is a visualization parameter.
             phase = np.deg2rad(phase_deg)
             values = values[:, :3] * np.cos(phase) - values[:, 3:] * np.sin(phase)

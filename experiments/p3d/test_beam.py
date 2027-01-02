@@ -209,3 +209,77 @@ def test_unloaded_beam_modes(tmp_path):
         assert "deformationField" not in twisted
         assert twisted["source"]["field_hash"] == frames[twist]["source"]["field_hash"]
         print(job["run"], frequencies, "torsion mode", twist+1, flush=True)
+
+
+def test_harmonic_beam(tmp_path):
+    from studio.engineering.contracts import digest
+    from studio.engineering.fields import solution_archive
+
+    length, young, density = .6, 70e9, 2700.
+    area, inertia2, inertia3, torsional = 216e-6, 2592e-12, 5832e-12, 5000e-12
+    shear = young/(2*(1+.27))
+    force, transverse, moment = 5., -1.5, .2
+    frequencies = (12, 32, 48, 700, 1400)
+    path = tmp_path/"harmonic-beam"
+    with Service.blank(path) as service:
+        a = Author(service)
+        a.edit("guided-model", dimension="1D", interfaces=["beam"], study="stationary")
+        a.insert("line", x1="600[mm]")
+        a.prepare()
+        a.assign("material", [1], E="70[GPa]", nu=".27", rho="2700[kg/m^3]")
+        a.assign("beam.section", A="216[mm^2]", I2="2592[mm^4]", I3="5832[mm^4]",
+                 J="5000[mm^4]", kappa="5/6", nx="0", ny="1", nz="0")
+        a.assign("beam.fixed", [1])
+        a.assign("beam.tip", [2], Fx="5[N]", Fy="-1.5[N]", Fz="0", Mx=".2[N*m]", My="0", Mz="0")
+        a.size("6.25[mm]")
+        study = a.science()["study"]
+        mesh = run_job(a, "generate-mesh", component=a.science()["component"])
+        a.edit("change-study", study=study, kind="freq")
+        a.edit("configure-frequency", study=study, frequencies=[f"{f}[Hz]" for f in frequencies])
+        assert not a.science()["diagnostics"], a.science()["diagnostics"]
+        job = run_job(a, "compute", study=study, mesh=mesh["run"])
+
+    with Service(path) as service:
+        a = Author(service)
+        result = a.call("run", run=job["run"])["result"]
+        assert result["convergence"] == "converged"
+        source = result["source"]
+        assert source["mesh_hash"] == mesh["result"]["artifact"]
+        address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+        blob = service.artifact(address)
+        with solution_archive(blob, source) as sol:
+            axis = sol.topo.nodes[:, 0]*sol.scale
+            tip = np.argmax(axis)
+            for i, (frame, frequency) in enumerate(zip(result["series"], frequencies, strict=True)):
+                assert frame["source"]["quantity"]["frequency_Hz"] == frequency
+                raw = sol.arrays(i)
+                for variable, name, unit in (("u", "beam_displacement_phasor", "m"),
+                                             ("theta", "beam_rotation_phasor", "rad")):
+                    field = next(f for f in frame["fields"] if f["name"] == name)
+                    native = np.column_stack((raw[variable], raw[variable+" im"]))
+                    assert field["unit"] == unit and field["hash"] == digest(native.astype("<f8").tobytes())
+                    assert not native[:, 3:].any()
+                angular = 2*np.pi*frequency
+                k_axial = angular*np.sqrt(density/young)
+                k_torsion = angular*np.sqrt(density*(inertia2+inertia3)/(shear*torsional))
+                axial = force*np.sin(k_axial*axis)/(young*area*k_axial*np.cos(k_axial*length))
+                torsion = moment*np.sin(k_torsion*axis)/(shear*torsional*k_torsion*np.cos(k_torsion*length))
+                np.testing.assert_allclose(raw["u"][:, 0], axial, rtol=.002, atol=2e-10)
+                np.testing.assert_allclose(raw["theta"][:, 0], torsion, rtol=.004, atol=2e-8)
+                if i < 3:
+                    rigidity = young*inertia3
+                    wavenumber = (density*area*angular**2/rigidity)**.25
+                    s = wavenumber*length
+                    bending = transverse*(np.cosh(s)*np.sin(s)-np.sinh(s)*np.cos(s))/(
+                        rigidity*wavenumber**3*(1+np.cosh(s)*np.cos(s)))
+                    np.testing.assert_allclose(raw["u"][tip, 1], bending, rtol=.015)
+                print("Harmonic beam", frequency, raw["u"][tip].tolist(), raw["theta"][tip].tolist(), flush=True)
+
+        address.update(op="scene", revision=job["revision"], frame=1)
+        base = manifest(render_data(service, Scene(**address)))
+        phase = manifest(render_data(service, Scene(
+            **address, deformation=dict(scale=200, phase_deg=180, outline=True))))
+        assert base["source"]["field_hash"] == phase["source"]["field_hash"] == result["series"][1]["source"]["field_hash"]
+        assert phase["deformationField"] == "beam_displacement_phasor" and phase["referenceLines"] == base["lines"]
+        assert phase["deformation"] == dict(scale=200, phase_deg=180, outline=True)
+        print("Harmonic beam archive", job["run"], source["artifact"], flush=True)

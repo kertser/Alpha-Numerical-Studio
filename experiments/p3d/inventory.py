@@ -1990,6 +1990,27 @@ def record_beam_modes(rows):
                               "Prestress, buckling and more general restraints remain open for the beam route.")
 
 
+
+def record_harmonic_beam(rows):
+    for key in ("node:physics.beam", "node:beam.tip", "node:study.freq", "node:results.datasets",
+                "node:results.derived", "node:plot.deform", "register:P3"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys(row["implementation"] + [
+            "studio/core/physics.py", "studio/engineering/fields.py", "studio/engineering/native.py",
+            "web/scene.py", "web/src/scene.ts", "web/src/AnalysisWorkbench.tsx"]))
+        row["scientific"] = " and ".join(filter(None, (row["scientific"],
+            "experiments/p3d/test_beam.py::test_harmonic_beam")))
+        row["interaction"] = " and ".join(filter(None, (row["interaction"],
+            "experiments/p3d/design-review/p3d-harmonic-beam-shape.png and "
+            "experiments/p3d/design-review/p3d-harmonic-beam-torsion-response.png")))
+        row["limitation"] = row["limitation"].replace("forced and transient beam dynamics remain open.",
+                                                      "transient beam dynamics remain open.")
+        row["limitation"] += (" A serial undamped straight cantilever supports forced frequency response. "
+                              "Archived translations and rotations retain the native real and imaginary parts. "
+                              "The control checks axial and torsional waves and the signed bending transition "
+                              "across the first in-plane resonance. Finite amplitude near resonance requires "
+                              "a damping law or another qualified model.")
+
 def record_beam_section_resultants(rows):
     for key in ("node:physics.beam", "node:beam.section", "feature:beam.section", "node:results.derived",
                 "node:results.datasets", "register:P3"):
@@ -4341,6 +4362,7 @@ def inventory(main, extended, baseline):
     record_stationary_beam(ledger["rows"])
     record_beam_line_load(ledger["rows"])
     record_beam_modes(ledger["rows"])
+    record_harmonic_beam(ledger["rows"])
     record_beam_section_resultants(ledger["rows"])
     record_offset_sensor_arm(ledger["rows"])
     record_cylindrical_shell(ledger["rows"])
