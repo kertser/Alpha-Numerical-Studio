@@ -277,42 +277,50 @@ def test_steady_sliding_contact(tmp_path, dimension):
         assert loaded[0] == pytest.approx(-loaded[1], rel=.002)
 
 
+def authored_contact_in_shear(a, dimension, mode):
+    spatial = dimension == "3D"
+    a.edit("component", dimension=dimension)
+    cross = dict(d="10[mm]", h="10[mm]") if spatial else dict(h="10[mm]")
+    kind = "block" if spatial else "rectangle"
+    a.insert(kind, w="10[mm]", **cross)
+    a.insert(kind, x="10[mm]", w="20[mm]", **cross)
+    finalizer = next(row["node"] for row in a.snap["nodes"] if row["kind"] == "geom.finalize")
+    a.edit("configure", node=finalizer, fields=dict(action="none"))
+    a.prepare()
+    a.interface("solid")
+    a.interface("stationary")
+    for region, modulus in zip(sorted(a.shape["entities"]["domain"], key=lambda d: d["bounds"][0]), (2, 1), strict=True):
+        a.assign("material", [region["number"]], E=f"{modulus}[MPa]", nu="0", rho="1000[kg/m^3]")
+    boundaries = a.shape["entities"]["boundary"]
+    left, right = ([face["number"] for face in boundaries if np.allclose(face["bounds"][::3], x, atol=1e-10)]
+                   for x in (0., .03))
+    a.assign("solid.fixed", left)
+    imposed = dict(ux="-100[um]", uy="-1[um]", **({"uz": "0"} if spatial else {}))
+    variant = "xyz" if spatial else "xy"
+    tip = a.edit("assign", kind="solid.disp", variant=variant, build=a.shape["build"], numbers=right, fields=imposed)
+    sides = []
+    for y, shear in ((0., 20.), (.01, -20.)):
+        faces = [face["number"] for face in boundaries if np.allclose(face["bounds"][1::3], y, atol=1e-10)]
+        side = a.assign("solid.bload", faces, Fx=f"{shear}[Pa]", Fy="0", **({"Fz": "0"} if spatial else {}))
+        sides.append((side, faces))
+    pair, = [node["node"] for node in a.snap["nodes"] if node["kind"] == "pair.identity"]
+    a.edit("configure", node=pair, fields=dict(tangential_contact=mode, sliding_friction=".08"))
+    a.size("1.25[mm]" if spatial else "1[mm]")
+    view = a.science()
+    a.edit("configure-solver", study=view["study"], interface="solid", nonlinear=1e-12)
+    view = a.science()
+    assert not view["diagnostics"], view["diagnostics"]
+    mesh = run_job(a, "generate-mesh", component=view["component"])
+    return view, mesh, tip, right, variant, imposed, sides
+
+
 @pytest.mark.parametrize("dimension", ["2D", "3D"])
 def test_sticking_contact_under_axial_and_shear_load(tmp_path, dimension):
     spatial = dimension == "3D"
     path = tmp_path/"sticking-contact"
     with Service.blank(path) as service:
         a = Author(service)
-        a.edit("component", dimension=dimension)
-        cross = dict(d="10[mm]", h="10[mm]") if spatial else dict(h="10[mm]")
-        kind = "block" if spatial else "rectangle"
-        a.insert(kind, w="10[mm]", **cross)
-        a.insert(kind, x="10[mm]", w="20[mm]", **cross)
-        finalizer = next(row["node"] for row in a.snap["nodes"] if row["kind"] == "geom.finalize")
-        a.edit("configure", node=finalizer, fields=dict(action="none"))
-        a.prepare()
-        a.interface("solid")
-        a.interface("stationary")
-        for region, modulus in zip(sorted(a.shape["entities"]["domain"], key=lambda d: d["bounds"][0]), (2, 1), strict=True):
-            a.assign("material", [region["number"]], E=f"{modulus}[MPa]", nu="0", rho="1000[kg/m^3]")
-        boundaries = a.shape["entities"]["boundary"]
-        left, right = ([face["number"] for face in boundaries if np.allclose(face["bounds"][::3], x, atol=1e-10)]
-                       for x in (0., .03))
-        a.assign("solid.fixed", left)
-        imposed = dict(ux="-100[um]", uy="-1[um]", **({"uz": "0"} if spatial else {}))
-        variant = "xyz" if spatial else "xy"
-        tip = a.edit("assign", kind="solid.disp", variant=variant, build=a.shape["build"], numbers=right, fields=imposed)
-        for y, shear in ((0., 20.), (.01, -20.)):
-            faces = [face["number"] for face in boundaries if np.allclose(face["bounds"][1::3], y, atol=1e-10)]
-            a.assign("solid.bload", faces, Fx=f"{shear}[Pa]", Fy="0", **({"Fz": "0"} if spatial else {}))
-        pair, = [node["node"] for node in a.snap["nodes"] if node["kind"] == "pair.identity"]
-        a.edit("configure", node=pair, fields=dict(tangential_contact="sticking"))
-        a.size("1.25[mm]" if spatial else "1[mm]")
-        view = a.science()
-        a.edit("configure-solver", study=view["study"], interface="solid", nonlinear=1e-12)
-        view = a.science()
-        assert not view["diagnostics"], view["diagnostics"]
-        mesh = run_job(a, "generate-mesh", component=view["component"])
+        view, mesh, tip, right, variant, imposed, _ = authored_contact_in_shear(a, dimension, "sticking")
         closed = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
         a.edit("assign", kind="solid.disp", variant=variant, node=tip, build=a.shape["build"], numbers=right,
                fields=dict(imposed, ux="100[um]"))
@@ -344,3 +352,59 @@ def test_sticking_contact_under_axial_and_shear_load(tmp_path, dimension):
                     np.testing.assert_allclose(u[:, 0], -4000.*compliance, atol=5e-11)
                     np.testing.assert_allclose(u[:, 1], -40.*compliance, atol=5e-11)
             print("Sticking contact", dimension, job["run"], report["status"], force, stick, flush=True)
+
+
+@pytest.mark.parametrize("dimension", ["2D", "3D"])
+def test_automatic_coulomb_contact(tmp_path, dimension):
+    import io
+    import zipfile
+
+    with Service.blank(tmp_path/"automatic-coulomb-contact") as service:
+        a = Author(service)
+        spatial = dimension == "3D"
+        view, mesh, tip, right, variant, initial, sides = authored_contact_in_shear(a, dimension, "coulomb")
+        def solve(ux, uy):
+            a.edit("assign", kind="solid.disp", variant=variant, node=tip, build=a.shape["build"], numbers=right,
+                   fields=dict(initial, ux=ux, uy=uy))
+            return run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+
+        sticking = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        open_contact = solve("100[um]", "-1[um]")
+        for (node, faces), shear in zip(sides, (320., -320.), strict=True):
+            a.edit("assign", kind="solid.bload", node=node, build=a.shape["build"], numbers=faces,
+                   fields=dict(Fx=f"{shear}[Pa]", Fy="0", **({"Fz": "0"} if spatial else {})))
+        if not spatial:
+            with pytest.raises(AssertionError, match="mixed sticking and sliding zones"):
+                solve("-100[um]", "-100[um]")
+            pair, = [node["node"] for node in a.snap["nodes"] if node["kind"] == "pair.identity"]
+            a.edit("configure", node=pair, fields=dict(sliding_friction=".01"))
+            for (node, faces), shear in zip(sides, (40., -40.), strict=True):
+                a.edit("assign", kind="solid.bload", node=node, build=a.shape["build"], numbers=faces,
+                       fields=dict(Fx=f"{shear}[Pa]", Fy="0"))
+        sliding = solve("-100[um]", "-100[um]" if spatial else "-50[um]")
+
+        for job, mode in ((sticking, "stick"), (open_contact, "open"), (sliding, "slide")):
+            result = a.call("run", run=job["run"])["result"]
+            contact, = result["mechanical_contacts"]
+            selection = contact["coulomb"]
+            coefficient = .01 if not spatial and mode == "slide" else .08
+            assert selection["regime"] == mode and selection["coefficient"] == coefficient
+            if mode != "slide":
+                assert "sliding" not in contact
+                force = .002 if spatial else .2
+                assert contact["sticking"]["resultant"] == pytest.approx(force if mode == "stick" else 0., abs=1e-8)
+                continue
+            assert selection["minimum_cone_excess_Pa"] > 0.
+            np.testing.assert_allclose(contact["sliding"]["direction"], [0., 1., 0.], atol=1e-9)
+            compression = contact["compressive_force_N" if spatial else "compressive_force_N_per_m"]
+            assert compression == pytest.approx(.4 if spatial else 40., rel=.005)
+            assert contact["sliding"]["resistance"] == pytest.approx(coefficient*compression, rel=1e-6)
+            for name in ("minimum_slip_m", "maximum_slip_m"):
+                assert selection[name] == pytest.approx(84e-6 if spatial else 48e-6, rel=.05)
+            source = result["source"]
+            blob = service.artifact(dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"]))
+            with zipfile.ZipFile(io.BytesIO(blob)) as archive:
+                for filename, key in (("contact-stick-trial.vtu", "stick_trial_sha256"),
+                                      ("contact-free-trial.vtu", "free_trial_sha256")):
+                    assert digest(archive.read("work/std1/sol_0_0/"+filename)) == selection[key]
+            print("Automatic Coulomb contact", job["run"], selection, flush=True)

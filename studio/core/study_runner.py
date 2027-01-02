@@ -16,14 +16,14 @@ import time
 
 import numpy as np
 
-from . import contact_joule, units
+from . import contact_coulomb, contact_joule, units
 from .backends import study_backend
 from .builder import explicit_step_refusal, physics_nodes, step_components, study_steps, study_sweep
 from .elmer import (ElmerInstall, RunState, parallel_problem, partition_command, result_files, solver_command,
                     write_case)
 from .meshing import build_mesh
 from .model import Model, Node
-from .results import mode_shape_problems, topology_to_npz, write_solution_meta
+from .results import Solution, mode_shape_problems, topology_to_npz, write_solution_meta
 from .sif import build_sif, parse_list
 from .solver_runtime import elmer_environment, elmer_mpi_problem
 from .update_activity import protect_simulation
@@ -630,6 +630,10 @@ class StudyRunner:
                                 options["axial_current_factor"] = self._check_axial_current(step, job, total)
                             sif_args = (self.model, self.study, step, mesh.geometry, len(mesh.nodes), step_overrides)
                             sif = build_sif(*sif_args, **options)
+                            automatic = [pair for pair in sif.meta.get("mechanical_contacts", ()) if "coulomb" in pair]
+                            if automatic and (len(automatic) != 1 or increments > 1 or cont == "reuse" or init is not None):
+                                message = "Automatic Coulomb contact needs one pair and a fresh stationary load."
+                                raise StudyRunError(message, "failed", folder, [message])
                             predictor_potential = None
                             if (sif.meta.get("electrical_contacts")
                                     and {self.model.by_tag(tag).kind for tag in sif.meta["physics"]} ==
@@ -662,6 +666,9 @@ class StudyRunner:
                                 live["times"] = [t / tfac for t in live.get("times", [])]
                                 self.emit("live", (folder, live))
                             rs = self._run_elmer(folder, step, job, total, solver_variables(sif.text), circuit_sources(sif.text))
+                            if automatic:
+                                sif, rs = self._automatic_contact(
+                                    sif_args, options, mesh, step, folder, sif, rs, automatic[0], job, total)
                             meta = dict(sif.meta)
                             meta["selections"] = {n.tag: list(n.selection.entities) for n in self.model.root.walk()
                                                   if n.selection is not None and n.selection.named}
@@ -779,6 +786,60 @@ class StudyRunner:
             except ValueError as error:
                 raise StudyRunError(str(error), "failed", folder) from error
             return heat, contact_joule.potential_checksum(potential), potential.copy() if drive else None
+
+    def _automatic_contact(self, sif_args, options, mesh, step, folder, sif, rs, pair, job, total):
+        from pathlib import Path
+        from hashlib import sha256
+
+        status, _ = judge_run(rs, sif.meta, folder, step.label)
+        if status != "converged":
+            return sif, rs
+        sol = Solution(folder, sif.meta)
+        coefficient = pair["coulomb"]["coefficient"]
+        try:
+            trial = contact_coulomb.trial_regime(sol, pair, coefficient)
+        except ValueError as error:
+            raise StudyRunError(str(error), "failed", folder, [str(error)]) from error
+        pair["coulomb"].update(trial)
+        if trial["regime"] != "slide":
+            return sif, rs
+
+        output, = result_files(folder)
+        saved_trial = Path(folder)/"contact-stick-trial.vtu"
+        shutil.move(output, saved_trial)
+        trial["stick_trial_sha256"] = sha256(saved_trial.read_bytes()).hexdigest()
+        free = build_sif(*sif_args, **options, coulomb_case="free")
+        self.emit("message", f"{step.label}: resolving the free tangential motion of the contact")
+        with tempfile.TemporaryDirectory(prefix="coulomb-motion-", dir=self.workdir) as scratch:
+            write_case(scratch, mesh.to_elmer(), free.text)
+            topology_to_npz(mesh, os.path.join(scratch, "mesh.npz"))
+            predictor = self._run_elmer(scratch, step, job, total, solver_variables(free.text))
+            status, diagnostics = judge_run(predictor, free.meta, scratch, step.label)
+            if status != "converged":
+                raise StudyRunError("The frictionless motion predictor did not converge.", "failed", folder, diagnostics)
+            motion = Solution(scratch, free.meta)
+            try:
+                engaged, _, _ = contact_coulomb.traction(motion, pair)
+                jump = contact_coulomb.tangent_jump(motion, pair)[engaged]
+                combined = jump.sum(axis=0)
+                norm = np.linalg.norm(combined)
+                tolerance = contact_coulomb.contact_tolerance(motion)
+                if norm <= tolerance or not np.isfinite(norm):
+                    raise ValueError("The frictionless predictor has no single tangential motion direction.")
+                direction = combined/norm
+                contact_coulomb.verify_sliding(jump, direction, tolerance)
+            except ValueError as error:
+                raise StudyRunError(str(error), "failed", folder, [str(error)]) from error
+            free_output, = result_files(scratch)
+            saved_free = Path(folder)/"contact-free-trial.vtu"
+            shutil.copyfile(free_output, saved_free)
+            trial["free_trial_sha256"] = sha256(saved_free.read_bytes()).hexdigest()
+
+        final = build_sif(*sif_args, **options, coulomb_case="slide", coulomb_direction=direction.tolist())
+        final.meta["mechanical_contacts"][0]["coulomb"].update(trial)
+        write_case(folder, mesh.to_elmer(), final.text)
+        self.emit("message", f"{step.label}: solving the sliding contact state")
+        return final, self._run_elmer(folder, step, job, total, solver_variables(final.text))
 
     @property
     def nproc(self) -> int:

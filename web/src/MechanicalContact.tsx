@@ -22,6 +22,9 @@ export type MechanicalContactReport = {
   inputs: Record<'gap' | 'pressure' | 'weight' | 'active' | 'contact_load', string> & { shear?: string; stick?: string }
   sliding?: { coefficient: number; direction: [number, number, number]; resistance: number }
   sticking?: { maximum_tangential_jump_m: number; resultant: number; integrated_shear: number; nodes: number }
+  coulomb?: { coefficient: number; regime: 'open' | 'stick' | 'slide'; active_nodes: number;
+    minimum_cone_excess_Pa?: number; maximum_cone_excess_Pa?: number; minimum_slip_m?: number;
+    maximum_slip_m?: number; stick_trial_sha256?: string; free_trial_sha256?: string }
 } & ({ length_m: number; compressive_force_N_per_m: number } |
   { area_m2: number; compressive_force_N: number })
 
@@ -30,7 +33,7 @@ export function MechanicalContact({ report, source, client }: { report: Mechanic
   const kind = spatial ? 'face' : 'edge'
   const measure = spatial ? report.area_m2 : report.length_m
   const force = spatial ? report.compressive_force_N : report.compressive_force_N_per_m
-  const { sliding, sticking } = report
+  const { sliding, sticking, coulomb } = report
   const forceUnit = spatial ? 'N' : 'N/m'
   function exportContact() {
     const fields = ['gap', 'pressure', 'weight', 'active', 'contact_load'] as const
@@ -42,7 +45,9 @@ export function MechanicalContact({ report, source, client }: { report: Mechanic
       ...(sliding ? ['sliding_friction', 'slide_x', 'slide_y', 'slide_z', 'sliding_force_' + (spatial ? 'N' : 'N_per_m'),
         'shear_sha256'] : []),
       ...(sticking ? ['sticking_nodes', 'maximum_tangential_jump_m', 'shear_resultant_' + (spatial ? 'N' : 'N_per_m'),
-        'integrated_shear_' + (spatial ? 'N' : 'N_per_m'), 'shear_sha256', 'stick_sha256'] : [])]
+        'integrated_shear_' + (spatial ? 'N' : 'N_per_m'), 'shear_sha256', 'stick_sha256'] : []),
+      ...(coulomb ? ['coulomb_friction', 'coulomb_state', 'trial_active_nodes', 'minimum_trial_cone_excess_Pa',
+        'maximum_trial_cone_excess_Pa', 'minimum_slip_m', 'maximum_slip_m', 'stick_trial_sha256', 'free_trial_sha256'] : [])]
     const row = [source.run, source.revision, source.artifact, source.mesh_hash, report.pair,
       report.source.join(' '), report.destination.join(' '), report.status, report.minimum_gap_m,
       report.maximum_gap_m, measure, force, report.mean_pressure_Pa,
@@ -50,11 +55,14 @@ export function MechanicalContact({ report, source, client }: { report: Mechanic
       ...(report.initial_clearance_m === undefined ? [] : [report.initial_clearance_m]),
       ...(sliding ? [sliding.coefficient, ...sliding.direction, sliding.resistance, report.inputs.shear] : []),
       ...(sticking ? [sticking.nodes, sticking.maximum_tangential_jump_m, sticking.resultant, sticking.integrated_shear,
-        report.inputs.shear, report.inputs.stick] : [])]
+        report.inputs.shear, report.inputs.stick] : []),
+      ...(coulomb ? [coulomb.coefficient, coulomb.regime, coulomb.active_nodes, coulomb.minimum_cone_excess_Pa,
+        coulomb.maximum_cone_excess_Pa, coulomb.minimum_slip_m, coulomb.maximum_slip_m,
+        coulomb.stick_trial_sha256, coulomb.free_trial_sha256] : [])]
     const csv = [columns, row].map(values => values.map(csvCell).join(',')).join('\r\n')
     download(new Blob([csv], { type: 'text/csv' }), source.run + '-' + report.pair + '-mechanical-contact.csv')
   }
-  return <PropertySection title={sticking ? 'Sticking contact results'
+  return <PropertySection title={coulomb ? 'Automatic Coulomb contact results' : sticking ? 'Sticking contact results'
     : sliding ? 'Steady sliding contact results' : 'Frictionless contact results'}>
     <PropertyFacts rows={[
       ['Pair', report.label + ' · ' + kind + 's ' + report.source.join(', ') + ' ↔ ' + report.destination.join(', ')],
@@ -63,9 +71,16 @@ export function MechanicalContact({ report, source, client }: { report: Mechanic
         [['Initial clearance', describe(report.initial_clearance_m) + ' m'] as [string, string]]),
       ['Gap range', describe(report.minimum_gap_m) + ' … ' + describe(report.maximum_gap_m) + ' m'],
       ['Compressive force', describe(force) + ' ' + forceUnit],
+      ...(coulomb ? [
+        ['Tangential state', {open:'Open',stick:'Sticking',slide:'Sliding'}[coulomb.regime]],
+        ['Coulomb coefficient', describe(coulomb.coefficient)],
+        ...(coulomb.maximum_slip_m === undefined ? [] : [
+          ['Slip range', describe(coulomb.minimum_slip_m ?? 0) + ' … ' + describe(coulomb.maximum_slip_m) + ' m'],
+        ]),
+      ] as [string, string][] : []),
       ...(sliding ? [
-        ['Friction coefficient', describe(sliding.coefficient)],
-        ['Prescribed source sliding direction', sliding.direction.map(describe).join(', ')],
+        ...(!coulomb ? [['Friction coefficient', describe(sliding.coefficient)]] : []),
+        [coulomb ? 'Source sliding direction' : 'Prescribed source sliding direction', sliding.direction.map(describe).join(', ')],
         ['Integrated shear magnitude', describe(sliding.resistance) + ' ' + forceUnit],
       ] as [string, string][] : []),
       ...(sticking ? [

@@ -844,7 +844,7 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
               output_name="case", continuation: str | None = None, quasi_static_time: float | None = None,
               skip_post: bool = False, save_restart: bool = False, initial_restart: bool = False,
               nproc: int = 1, structural_load_factor: float = 1., only_physics=None, contact_heat=(),
-              axial_current_factor: float | None = None) -> SifResult:
+              axial_current_factor: float | None = None, coulomb_case="stick", coulomb_direction=None) -> SifResult:
     """*continuation*: for a stationary step, "save" writes the solution as an Elmer restart file
     (mesh/restart.result); "reuse" also starts from mesh/previous.result (the previous sweep step's).
 
@@ -1002,17 +1002,24 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
         clearance = geo.pair_clearance_m.get(pair.meta.get("pair_key") if pair is not None else tag)
         if clearance and not solid_contact:
             raise SifError("An assembly pair with initial clearance requires stationary linear Solid Mechanics")
-        sticking = pair is not None and pair.get("tangential_contact") == "sticking"
-        friction = pair is not None and not sticking and units.evaluate(pair.get("sliding_friction", "0"), ctx.params) > 0
+        mode = pair.get("tangential_contact", "sliding") if pair is not None else "sliding"
+        automatic = mode == "coulomb"
+        sticking = mode == "sticking" or automatic and coulomb_case == "stick"
+        friction = mode == "sliding" and pair is not None and units.evaluate(pair.get("sliding_friction", "0"), ctx.params) > 0
         if friction and (not solid_contact or nproc != 1):
             raise SifError("Steady sliding contact requires a serial stationary linear Solid Mechanics study.")
-        if sticking and (not solid_contact or nproc != 1 or clearance or len(src) != 1 or len(dst) != 1):
+        if (sticking or automatic) and (not solid_contact or nproc != 1 or clearance or len(src) != 1 or len(dst) != 1):
             raise SifError("Sticking contact requires coincident Cartesian boundaries and serial stationary linear Solid Mechanics.")
+        coefficient = float(units.evaluate(pair.get("sliding_friction", "0"), ctx.params)) if automatic else None
+        if automatic and (not np.isfinite(coefficient) or coefficient <= 0.):
+            raise SifError("Set a positive friction coefficient for automatic Coulomb contact.")
         if solid_contact:
             axis = cartesian_face(geo.bbox_of["boundary"][src[0]], ctx.sdim) if len(src) == 1 else None
-            if sticking and axis is None:
+            if (sticking or automatic) and axis is None:
                 raise SifError("Use a Cartesian boundary for sticking contact.")
             sliding = contact_sliding(pair, ctx.params, ctx.sdim, axis) if friction else None
+            if automatic and coulomb_case == "slide":
+                sliding = dict(coefficient=coefficient, direction=list(coulomb_direction))
             for side, faces in (("source", src), ("destination", dst)):
                 for b in faces:
                     bc[b].update({"Name": f"{tag} {side}", "Normal-Tangential Displacement": True,
@@ -1023,6 +1030,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                               "Galerkin Projector": True})
                 if sticking:
                     bc[b].update({"Stick Contact": True, "Mortar BC Static": True})
+                elif automatic and coulomb_case == "free":
+                    bc[b]["Mortar BC Static"] = True
                 elif sliding:
                     direction = " ".join(fmt_num(value) for value in sliding["direction"])
                     bc[b].update({"Slide Contact": True, "Dynamic Friction Coefficient": sliding["coefficient"],
@@ -1033,6 +1042,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                 record["initial_clearance_m"] = clearance
             if sticking:
                 record["sticking"] = True
+            if automatic:
+                record["coulomb"] = dict(coefficient=coefficient)
             if sliding:
                 record["sliding"] = sliding
             mechanical_contacts.append(record)

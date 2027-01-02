@@ -1401,7 +1401,7 @@ def record_steady_sliding_contact(rows):
         row["limitation"] += (" Serial stationary mortar contact on matching Cartesian edges or complete rectangular "
                               "faces accepts a kinetic friction coefficient and a prescribed tangent direction. "
                               "The native shear magnitudes reverse the supported tangential reaction with the drive "
-                              "and vanish at separation. Automatic stick–slip transitions and general sliding geometry remain open.")
+                              "and vanish at separation. General sliding geometry remains open.")
 
 
 def record_sticking_contact(rows):
@@ -1417,8 +1417,29 @@ def record_sticking_contact(rows):
         row["limitation"] += (" Stick while engaged constrains tangential motion at coincident matching nodes "
                               "on a fixed Cartesian mortar interface. The planar and spatial stationary controls "
                               "verify normal and tangential equilibrium, the original stick flags, displacement "
-                              "continuity and release of shear when contact opens. Automatic Coulomb transitions "
-                              "and moving or nonmatching sticking interfaces remain open.")
+                              "continuity and release of shear when contact opens. Moving or nonmatching "
+                              "sticking interfaces remain open.")
+
+
+def record_automatic_coulomb_contact(rows):
+    scientific = "experiments/p3d/test_structural_contact.py::test_automatic_coulomb_contact"
+    interaction = "experiments/p3d/design-review/p3d-automatic-coulomb-result.png"
+    for key in ("node:pair.identity", "node:physics.solid", "node:results.derived", "register:P3"):
+        row = rows[key]
+        row["implementation"] = list(dict.fromkeys((row.get("implementation") or []) + [
+            "studio/core/contact_coulomb.py", "studio/core/study_runner.py",
+            "studio/engineering/structural_contact.py", "web/src/MechanicalContact.tsx"]))
+        row["scientific"] = " and ".join(filter(None, (row.get("scientific"), scientific)))
+        row["interaction"] = " and ".join(filter(None, (row.get("interaction"), interaction)))
+        row["limitation"] = row["limitation"].replace(
+            "Automatic stick–slip transitions and general sliding geometry remain open.", "General sliding geometry remains open.").replace(
+            "Automatic Coulomb transitions and moving or nonmatching sticking interfaces remain open.",
+            "Moving or nonmatching sticking interfaces remain open.")
+        row["limitation"] += (" Planar and spatial automatic stationary Coulomb contact tests the sticking trial against the local "
+                              "friction limit, derives a single sliding direction from a free-motion solve and "
+                              "qualifies native traction and relative motion. The archive retains both native trial "
+                              "files for a sliding result. Mixed sticking and sliding zones, separate static and "
+                              "kinetic coefficients, reattachment and contact history remain open.")
 
 
 def record_contact_edge_profile(rows):
@@ -4820,6 +4841,7 @@ def inventory(main, extended, baseline):
     record_spatial_initial_contact_clearance(ledger["rows"])
     record_steady_sliding_contact(ledger["rows"])
     record_sticking_contact(ledger["rows"])
+    record_automatic_coulomb_contact(ledger["rows"])
     record_contact_edge_profile(ledger["rows"])
     record_seating_shoe(ledger["rows"])
     record_stationary_beam(ledger["rows"])

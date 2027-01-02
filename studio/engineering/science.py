@@ -3100,7 +3100,7 @@ def issues(state, model, refs=None):
         if not mechanical_assembly:
             for tag, _, _ in contacts:
                 pair = model.by_tag(tag)
-                if pair and pair.get("tangential_contact") == "sticking":
+                if pair and pair.get("tangential_contact") in ("sticking", "coulomb"):
                     issue("Use stationary linear Solid Mechanics for sticking contact.",
                           "sticking-contact-study", node=pair, field="tangential_contact")
                 elif pair and units.evaluate(pair.get("sliding_friction", "0"), parameters) > 0:
@@ -3134,12 +3134,16 @@ def issues(state, model, refs=None):
                                "Use Cartesian contact edges and keep their normal displacement free at the end points."),
                               "structural-contact-normal", node=model.by_tag(tag))
                 pair = model.by_tag(tag)
-                if pair and pair.get("tangential_contact") == "sticking":
+                if pair and pair.get("tangential_contact") in ("sticking", "coulomb"):
                     if scope.get("mechanical_clearance_m"):
                         issue("Use coincident boundaries for sticking contact.",
                               "sticking-contact-clearance", node=pair, field="tangential_contact")
                     if int(study.get("np", 1) or 1) != 1 and sdim == "2D":
                         issue("Use one Elmer process for sticking contact.", "sticking-contact-serial", node=study)
+                    if pair.get("tangential_contact") == "coulomb" and not units.evaluate(
+                            pair.get("sliding_friction", "0"), parameters) > 0.:
+                        issue("Set a positive friction coefficient for automatic Coulomb contact.",
+                              "coulomb-friction-coefficient", node=pair, field="sliding_friction")
                 elif pair and units.evaluate(pair.get("sliding_friction", "0"), parameters) > 0:
                     if int(study.get("np", 1) or 1) != 1 and sdim == "2D":
                         issue("Use one Elmer process for steady sliding contact.", "sliding-contact-serial", node=study)

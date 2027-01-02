@@ -526,8 +526,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
   }
   const key = node.node + '/' + kind,
     fields = drafts[key] || {}
-  const sticking = node.kind === 'pair.identity' &&
-    (fields.tangential_contact ?? lib?.fields.find(p => p.key === 'tangential_contact')?.value) === 'sticking'
+  const contactMode = node.kind === 'pair.identity'
+    ? (fields.tangential_contact ?? lib?.fields.find(p => p.key === 'tangential_contact')?.value)
+    : undefined
   const info = projectionInfo?.base === base ? projectionInfo.info : undefined
   const final_build = scene?.final && scene.revision === base ? scene.build : undefined
   const running = info?.runs.find((r) => ['running', 'queued', 'stopping', 'unknown'].includes(r.status))
@@ -3530,8 +3531,9 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
             ? 'An areal resistance allows temperature or electric potential to jump across the paired boundaries.'
             : 'For stationary elasticity, paired boundaries can separate or transmit compression. Restrain each body and leave normal motion free at the joint.'}</p>
           {lib?.fields.some(property => property.key === 'tangential_contact') && <p>
-            {sticking ? 'Stick while engaged restrains tangential motion across matching boundary nodes.'
-              : 'Sliding uses the kinetic friction coefficient and the source direction in global coordinates.'}
+            {contactMode === 'sticking' ? 'Stick while engaged restrains tangential motion across matching boundary nodes.'
+              : contactMode === 'coulomb' ? 'Automatic Coulomb contact selects a single tangential state across the engaged interface.'
+                : 'Sliding uses the kinetic friction coefficient and the source direction in global coordinates.'}
           </p>}
           {!!boundaryPair && boundaryPair.initial_clearance_m != null && <p>
             Initial clearance {Number(boundaryPair.initial_clearance_m.toPrecision(7))} m
@@ -3619,7 +3621,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
           >
             <fieldset className="cadInputs" disabled={pendingBase || busy || lib.revision !== base}>
               {Array.from(new Set(lib.fields.map((f) => f.section)))
-                .filter(section => !sticking || section !== 'Steady sliding').map((section) => (
+                .filter(section => contactMode !== 'sticking' || section !== 'Steady sliding').map((section) => (
                 <section className="propertyGroup" key={section}>
                   {section && (
                     <button
@@ -3638,7 +3640,7 @@ export function CadStudio({ client, initial }: { client: Client; initial: CadSna
                   )}
                   <div hidden={foldGroups.includes(section)}>
                     {lib.fields
-                      .filter((p) => p.section === section)
+                      .filter((p) => p.section === section && (contactMode !== 'coulomb' || !p.key.startsWith('slide_')))
                       .map((p) => {
                         const value = fields[p.key] ?? p.value
                         if (p.editor === 'expr') {

@@ -1,10 +1,11 @@
 """Verify the normal contact evidence of a closed or open mortar pair."""
 
-from itertools import product
+from pathlib import Path
 
 import numpy as np
 
-from .contracts import digest, require
+from studio.core import contact_coulomb
+from .contracts import Error, digest, require
 from .quadrature import nodal_weights
 
 
@@ -39,25 +40,6 @@ def checksums(native, residual):
 def gap_tolerance(sol):
     # The mortar projection enforces the gap weakly across the paired meshes.
     return 1e-7*np.ptp(sol.topo.nodes*sol.scale, axis=0).max()
-
-
-def matching_contact_nodes(source, destination, tolerance):
-    require(len(source) == len(destination), "sticking-contact-mesh")
-    origin = source.min(axis=0)
-    source_keys = np.floor((source-origin)/tolerance).astype(int)
-    target_keys = np.floor((destination-origin)/tolerance).astype(int)
-    cells = {}
-    for index, key in enumerate(target_keys):
-        cells.setdefault(tuple(key), []).append(index)
-    offsets = tuple(product((-1, 0, 1), repeat=2))
-    indices = []
-    for point, (u, v) in zip(source, source_keys, strict=True):
-        candidates = [index for du, dv in offsets for index in cells.get((u+du, v+dv), ())]
-        nearby = [i for i in candidates if np.linalg.norm(point-destination[i]) <= tolerance]
-        require(len(nearby) == 1, "sticking-contact-mesh")
-        indices.append(nearby[0])
-    require(len(set(indices)) == len(indices), "sticking-contact-mesh")
-    return indices
 
 
 def report(sol, model, pair):
@@ -107,18 +89,14 @@ def report(sol, model, pair):
         totals["sliding"] = dict(sliding, resistance=max(0., resistance))
     if pair.get("sticking"):
         # Verify the no-slip constraint on matching nodes in the reference tangent plane.
-        points = xyz[source]
-        axis = int(np.argmin(np.ptp(points, axis=0)))
-        axes = [key for key in range(3) if key != axis]
-        indices = matching_contact_nodes(points[:, axes], xyz[destination][:, axes], tolerance)
+        try:
+            tangential = contact_coulomb.tangent_jump(sol, pair)
+        except ValueError as error:
+            raise Error("sticking-contact-mesh") from error
         engaged = active == 1.
         stick = native["stick"][source]
         require(np.all(np.isin(stick, [-1., 0., 1.])) and np.array_equal(stick == 1., engaged),
                 "structural-contact-sticking")
-        u = arrays.get("displacement")
-        require(u is not None and u.shape == (len(source), 3) and np.isfinite(u).all(),
-                "structural-contact-evidence")
-        tangential = (u[source]-u[destination][indices])[:, axes]
         drift = float(np.max(np.linalg.norm(tangential[engaged], axis=1), initial=0.))
         shear = native["shear"][source]
         local = np.linalg.norm(residual[source, 1:], axis=1)
@@ -131,6 +109,27 @@ def report(sol, model, pair):
         totals["sticking"] = dict(maximum_tangential_jump_m=drift, resultant=resultant,
                                   integrated_shear=float(weights[source] @ shear),
                                   nodes=int(np.count_nonzero(engaged)))
+    if coulomb := pair.get("coulomb"):
+        coefficient = coulomb["coefficient"]
+        try:
+            if coulomb["regime"] == "slide":
+                engaged, normal, shear = contact_coulomb.traction(sol, pair)
+                require(engaged.any() and np.allclose(shear[engaged], coefficient*normal[engaged],
+                                                       rtol=1e-6, atol=1e-8), "coulomb-contact-evidence")
+                direction = np.asarray(pair["sliding"]["direction"])
+                jump = contact_coulomb.tangent_jump(sol, pair)[engaged]
+                slip = contact_coulomb.verify_sliding(jump, direction, tolerance)
+                for filename, key in (("contact-stick-trial.vtu", "stick_trial_sha256"),
+                                      ("contact-free-trial.vtu", "free_trial_sha256")):
+                    path = Path(sol.folder)/filename
+                    require(path.is_file() and digest(path.read_bytes()) == coulomb[key], "coulomb-contact-evidence")
+            else:
+                checked = contact_coulomb.trial_regime(sol, pair, coefficient)
+                require(checked["regime"] == coulomb["regime"], "coulomb-contact-evidence")
+                slip = {}
+        except (KeyError, ValueError) as error:
+            raise Error("coulomb-contact-evidence") from error
+        totals["coulomb"] = dict(coulomb, **slip)
     return dict(pair, **totals, label=feature.label if feature else pair["pair"],
                 status="engaged" if force > 1e-8 else "touching" if gap.min() <= tolerance else "open",
                 minimum_gap_m=float(gap.min()), maximum_gap_m=float(gap.max()),
