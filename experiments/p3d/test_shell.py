@@ -529,6 +529,66 @@ def test_simply_supported_shell_bending_and_first_mode(tmp_path):
                     print("Simply supported shell first mode", job["run"], frequency, thin_plate, flush=True)
 
 
+def test_simply_supported_shell_linear_buckling(tmp_path):
+    width, thickness, young, poisson, load = .12, .0012, 70e9, .3, 1000.
+    project = tmp_path/"shell-buckling"
+    with Service.blank(project) as service:
+        a = Author(service)
+        a.edit("guided-model", dimension="2Dsurf", interfaces=["shell"], study="eigen")
+        a.insert("rectangle", w="120[mm]", h="120[mm]")
+        a.prepare()
+        a.assign("material", [1], E="70[GPa]", nu=".3", rho="2700[kg/m^3]")
+        a.assign("shell.section", h="1.2[mm]")
+        edges = a.shape["entities"]["boundary"]
+        fixed = [edge["number"] for edge in edges if any(
+            max(abs(edge["bounds"][axis]), abs(edge["bounds"][axis+3])) < 1e-9 for axis in (0, 1))]
+        a.edit("assign", build=a.shape["build"], kind="shell.simple", variant="normal", numbers=fixed, fields={})
+        a.edit("assign", build=a.shape["build"], kind="shell.simple", variant="slip",
+               numbers=sorted({edge["number"] for edge in edges}-set(fixed)), fields={})
+        right, = (edge["number"] for edge in edges if max(abs(edge["bounds"][axis]-width) for axis in (0, 3)) < 1e-9)
+        study = a.science()["study"]
+        a.edit("configure-eigen", study=study, analysis="buckling", modes=4, shift="0[Hz]")
+        assert any(row["code"] == "shell-buckling-load" for row in a.science()["issue_refs"].values())
+        force = a.assign("shell.edge_load", [right], qx=f"{-load}[N/m]", qy="0[N/m]", qz="1[N/m]")
+        assert any(row["code"] == "shell-buckling-plane" for row in a.science()["issue_refs"].values())
+        a.size("3[mm]")
+        a.assign("shell.edge_load", [right], node=force, qx=f"{-load}[N/m]", qy="0[N/m]", qz="0[N/m]")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
+        compression = run_job(a, "compute", study=study, mesh=mesh)
+        a.assign("shell.edge_load", [right], node=force, qx=f"{load}[N/m]", qy="0[N/m]", qz="0[N/m]")
+        tension = run_job(a, "compute", study=study, mesh=mesh)
+
+    rigidity = young*thickness**3/(12*(1-poisson**2))
+    shapes = [(1, 1), (2, 1), (3, 1), (2, 2)]
+    expected = np.array([np.pi**2*rigidity*(m*m+n*n)**2/(width**2*load*m*m) for m, n in shapes])
+    with Service(project) as service:
+        for sense, job in ((1, compression), (-1, tension)):
+            source = job["result"]["source"]
+            address = dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"])
+            archive = service.artifact(address)
+            frames = job["result"]["series"]
+            np.testing.assert_allclose([row["source"]["quantity"]["load_factor"] for row in frames], sense*expected, rtol=.012)
+            with solution_archive(archive, source) as sol:
+                np.testing.assert_allclose(sol.meta["native_eigen"], -np.array(sol.meta["eigen"]), rtol=0, atol=0)
+                x, y, _ = (sol.topo.nodes*sol.scale).T
+                for i, (m, n) in enumerate(shapes):
+                    fields = sol.arrays(i)
+                    exact = np.sin(m*np.pi*x/width)*np.sin(n*np.pi*y/width)
+                    actual = fields["u"][:, 2]
+                    correlation = actual@exact/(np.linalg.norm(actual)*np.linalg.norm(exact))
+                    assert abs(correlation) > .9999
+                    np.testing.assert_allclose(fields["dnu"], np.cross(fields["theta"], [0., 0., 1.]))
+                    assert frames[i]["source"]["quantity"].get("frequency_Hz") is None
+            packet = render_data(service, Scene(**address, op="scene", revision=job["revision"], frame=0,
+                                 deformation=dict(scale="auto", phase_deg=0, outline=True)))
+            size, = struct.unpack_from("<I", packet)
+            manifest = json.loads(packet[4:4+size])
+            assert manifest["deformationField"] == "shell_mode"
+            assert manifest["source"]["field_hash"] == frames[0]["source"]["field_hash"]
+
+
 def test_transient_rectangular_shell_ramp(tmp_path):
     length, young, thickness, density, pressure, ramp = .6, 70e9, .005, 2700., 100., .04
     project = tmp_path/"shell-pressure-ramp"

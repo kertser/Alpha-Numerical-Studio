@@ -837,7 +837,7 @@ function ModeSettings({
   settings: NonNullable<Info['eigen']>
 }) {
   const [draftAnalysis, setAnalysis] = useState(settings.analysis)
-  const unloaded = plate || beam || shell || axial
+  const unloaded = plate || beam || axial
   const analysis = unloaded ? 'modal' : draftAnalysis
   return (
     <form
@@ -856,14 +856,14 @@ function ModeSettings({
       }}
     >
       <fieldset className="engineering-form" disabled={locked}>
-        <legend>{plate ? 'Plate modes · unloaded' : beam ? 'Beam modes · unloaded' : shell ? 'Shell modes · unloaded' : axial ? 'Section modes · unloaded' :
+        <legend>{plate ? 'Plate modes · unloaded' : beam ? 'Beam modes · unloaded' : shell ? 'Shell modes and stability' : axial ? 'Section modes · unloaded' :
           section ? 'Planar modes and stability' : 'Structural modes · fixed supports'}</legend>
         {axial && <p>Axisymmetric modes are uniform around the axis.</p>}
         {!unloaded && (
           <EngineeringField label="Analysis">
             <select value={analysis} onChange={(e) => setAnalysis(e.target.value as typeof analysis)}>
               <option value="modal">Unloaded eigenfrequency</option>
-              <option value="prestress">Prestressed eigenfrequency</option>
+              {!shell && <option value="prestress">Prestressed eigenfrequency</option>}
               <option value="buckling">Linear buckling</option>
             </select>
           </EngineeringField>

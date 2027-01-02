@@ -617,7 +617,11 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
             require(meta["analysis"] == modal.get("analysis") and len(meta.get("eigen", [])) == len(sol.frames)
                     and all(np.isfinite(v) and (v != 0 if buckling else v > 0) for v in meta["eigen"])
                     and Path(sol.frames[0].file).stat().st_size <= 64 << 20, "mode-mismatch")
-            require(not mode_shape_problems(str(path), len(sol.frames)), "empty-mode")
+            facet_eigen = meta.get("native_eigen", ())
+            if meta.get("facet_shell_buckling"):
+                require(route == "shell" and buckling and [-value for value in facet_eigen] == meta["eigen"],
+                        "mode-mismatch")
+            require(not mode_shape_problems(str(path), len(sol.frames), facet_eigen=facet_eigen), "empty-mode")
         if harmonic:
             require(len(meta["freqs"]) == count and np.allclose(meta["freqs"], harmonic.meta["hz"], rtol=1e-12, atol=0)
                     and sum(Path(f.file).stat().st_size for f in sol.frames) <= 128 << 20, "frame-mismatch")

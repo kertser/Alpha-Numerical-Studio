@@ -1002,8 +1002,10 @@ def sync_modes(model):
     step = model.studies()[0].child("study.eigen")
     route = formulations.route(model)
     require(route in ("solid", "plate", "beam", "shell"), "unsupported-combination")
-    if route in ("plate", "beam", "shell"):
+    if route in ("plate", "beam"):
         require(step.get("analysis") == "modal", f"unloaded-{route}-required")
+    elif route == "shell":
+        require(step.get("analysis") in ("modal", "buckling"), "unsupported-shell-analysis")
     else:
         require(not model.component.child("physics.solid").get("nlgeom"), "stationary-required")
         require(model.component.get("sdim") != "2Daxi" or step.get("analysis") == "modal", "unloaded-axisymmetric-required")
@@ -2977,7 +2979,7 @@ def assignment_group(kind):
     """Explicit conditions in a group compete at the same level and entity."""
     if kind in ("local.size", "mesh.distribution", "mesh.bl", "acpr.efc"):
         return None
-    return kind if kind in ("beam.segment_section", "shell.local_section", "solid.damp", "solid.maxwell", "solid.plastic", "ht.fluid") else kind.split(".")[0]
+    return kind if kind in ("beam.segment_section", "shell.local_section", "shell.edge_load", "solid.damp", "solid.maxwell", "solid.plastic", "ht.fluid") else kind.split(".")[0]
 
 
 def shell_symmetry_edge(scope, item, axis):
@@ -3387,7 +3389,7 @@ def issues(state, model, refs=None):
             seen[key] = n
             if n.kind == "material":
                 assigned[number] = n
-            elif n.kind in BOUNDARY and n.kind not in ("ec.ncd", "es.scd", "dg.pnmv") and (not n.kind.startswith("ht.") or n.kind == "ht.temperature"
+            elif n.kind in BOUNDARY and n.kind not in ("ec.ncd", "es.scd", "dg.pnmv", "shell.edge_load") and (not n.kind.startswith("ht.") or n.kind == "ht.temperature"
                                          or n.kind == "ht.heatflux" and variant_of(n) == "convective"
                                          or n.kind == "ht.radiation" and evaluate(model)[n.tag]["eps"].get("si", 0) > 0):
                 constrained[key[0]].update(items[number-1]["up"])
@@ -3676,8 +3678,20 @@ def issues(state, model, refs=None):
                 issue("Clamp an edge, or restrain in-plane normal displacement at two orthogonal simple supports.",
                       "shell-restraint-required" if simple_supports else "shell-clamp-required",
                       node=shell, command="input-shell.simple" if simple_supports else "input-shell.clamped")
-        if modal and kinds.intersection(("shell.pressure", "shell.edge_load")):
+        buckling = bool(modal and modal.get("analysis") == "buckling")
+        if modal and not buckling and kinds.intersection(("shell.pressure", "shell.edge_load")):
             issue("Remove shell loads to solve unloaded modes.", "shell-modes-unloaded", node=shell)
+        if buckling:
+            edge_loads = [n for n in shell.children if n.enabled and n.kind == "shell.edge_load" and n.meta.get("assignment")]
+            if not planar_shell or kinds.intersection(("shell.pressure", "shell.symmetry")):
+                issue("Use a flat shell with clamped or simply supported edges and in-plane reference loads.",
+                      "shell-buckling-scope", node=shell)
+            loads = evaluate(model)
+            if not any(any(loads[n.tag][key].get("si") for key in ("qx", "qy")) for n in edge_loads):
+                issue("Apply a nonzero in-plane Shell Edge Load for buckling.", "shell-buckling-load", node=shell)
+            for node in edge_loads:
+                if loads[node.tag]["qz"].get("si") != 0:
+                    issue("Set the transverse component to zero for shell buckling.", "shell-buckling-plane", node=node, field="qz")
         if "shell.edge_load" in kinds and not planar_shell:
             issue("Use Shell Edge Load on a flat mid-surface.", "shell-edge-load-study", node=shell)
         if not modal and not kinds.intersection(("shell.pressure", "shell.edge_load")):

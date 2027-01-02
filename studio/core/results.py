@@ -640,10 +640,12 @@ class Solution:
         if fr.mode:
             # ResultOutputSolver writes mode N of a field as "<field> EigenMode<N>" (VtuOutputSolver.F90); a file
             # without these arrays holds no mode shapes, which mode_shape_problems reports after the run
-            suffix = f" eigenmode{fr.mode}"
+            suffix = mode_suffix(fr.mode, self.meta.get("native_eigen", ())).lower()
             for k in list(out.keys()):
                 if k.endswith(suffix):
                     out[k[: -len(suffix)]] = out[k]
+            if self.meta.get("facet_shell_buckling") and "theta" in out:
+                out["dnu"] = np.cross(out["theta"], [0., 0., 1.])
         # a harmonic solution: Elmer 9 writes "<var> harmonicmode1" (+ " im"), later versions "<var>" and
         # "<var> im"; use the later names for both
         for k in [k for k in out if k.endswith(" harmonicmode1") or k.endswith(" harmonicmode1 im")]:
@@ -1461,7 +1463,12 @@ def write_solution_meta(folder: str, meta: dict):
         json.dump(meta, f, indent=1)
 
 
-def mode_shape_problems(folder: str, modes: int) -> list[str]:
+def mode_suffix(mode: int, facet_eigen=()) -> str:
+    # Elmer rotates negative stability eigenvectors onto the imaginary axis.
+    return f"{' Im' if facet_eigen and facet_eigen[mode-1] < 0 else ''} EigenMode{mode}"
+
+
+def mode_shape_problems(folder: str, modes: int, *, facet_eigen=()) -> list[str]:
     """What is wrong with the mode shapes of an eigenfrequency run that found `modes` eigenvalues; empty when every
     mode has a shape.
 
@@ -1476,7 +1483,9 @@ def mode_shape_problems(folder: str, modes: int) -> list[str]:
     arrays = {k.lower(): np.asarray(data[k], dtype=float) for k in data.keys()}
     missing, empty = [], []
     for n in range(1, modes + 1):
-        shapes = [a for k, a in arrays.items() if k.endswith(f" eigenmode{n}")]
+        suffix = mode_suffix(n, facet_eigen).lower()
+        shapes = [a for k, a in arrays.items() if k.endswith(suffix) and
+                  (not facet_eigen or k.removesuffix(suffix) in ("u", "theta"))]
         if not shapes:
             missing.append(n)
         elif not any(np.any(np.isfinite(a) & (a != 0)) for a in shapes):

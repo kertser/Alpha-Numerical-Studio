@@ -14,6 +14,7 @@ import zipfile
 
 import numpy as np
 from studio.core import units
+from studio.core.results import mode_suffix
 
 from . import beam, electric, flow_gradients, harmonic, ion_flux, magnetic_force, meridian, plate, plasticity, quadrature, shell, solid_motion, strain, thermal, traction
 from .contracts import Error, NativeField, PlotAddress, digest, require
@@ -330,9 +331,14 @@ def field_record(sol, name, component, frame=0, *, with_array=False):
         array = sol.evaluate(alias, frame)
         layout = "Nodal vector magnitude" if name != "magnetic_potential" else ("A_phi" if sol.meta.get("axi") else "az")
     elif name in EMBEDDED_MODES:
-        layout = f"{alias} EigenMode{sol.frames[frame].mode}"
+        facet = sol.meta.get("facet_shell_buckling")
+        rotation = facet and name == "shell_director_mode"
+        layout = ("theta" if rotation else alias) + mode_suffix(sol.frames[frame].mode, sol.meta.get("native_eigen", ()))
         require(layout in grid.point_data, "field-mismatch")
         array = np.asarray(grid.point_data[layout])
+        if rotation:
+            array = np.cross(array, [0., 0., 1.])
+            layout = "Director change from " + layout
     elif name == "plate_mode":
         require(sol.sdim == 2 and sol.meta["physics"] == ["plate"], "field-mismatch")
         layout = f"deflection EigenMode{sol.frames[frame].mode}"

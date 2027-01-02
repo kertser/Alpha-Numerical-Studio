@@ -683,6 +683,11 @@ class StudyRunner:
                                          "sweep_params": dict(combos[vi]) if combos[vi] else {},
                                          "step_index": si, "sweep_index": vi, "tunit": step.get("tunit", "s"),
                                          "returncode": getattr(rs, "returncode", None), "elapsed": time.time() - t_start})
+                            if facet_buckling := meta.get("facet_shell_buckling"):
+                                # FacetShellSolve assembles the membrane resultants with the opposite eigenvalue
+                                # convention to the load multiplier shown in Study.
+                                meta["native_eigen"] = list(rs.eigen)
+                                meta["eigen"] = [-value for value in rs.eigen]
                             if step.kind == "study.time":
                                 tfac = units.unit_info(step.get("tunit", "s"))[0]
                                 meta["times"] = [t / tfac for t in meta.get("times", [])]
@@ -690,7 +695,8 @@ class StudyRunner:
                             shapes = []
                             if step.kind == "study.eigen" and status != "failed":
                                 # eigenvalues without mode shapes: say so, the plots would show zeros as a result
-                                shapes = [f"{step.label}: {p}" for p in mode_shape_problems(folder, len(rs.eigen))]
+                                shapes = [f"{step.label}: {p}" for p in mode_shape_problems(
+                                    folder, len(rs.eigen), facet_eigen=rs.eigen if facet_buckling else ())]
                                 diagnostics = diagnostics + shapes
                             meta.update({"status": status, "diagnostics": diagnostics,
                                          # provenance: the inputs this solution was computed from (results evaluate with these

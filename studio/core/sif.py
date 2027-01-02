@@ -19,7 +19,7 @@ from .builder import ensure_solver_configs, physics_nodes
 from .geometry import SHELL_PLANAR_SURFACES, shell_surface_kind
 from .materials import MATPROPS
 from .model import Model, Node, is_axisymmetric, space_dim
-from .physics import COUPLINGS, FEATURES, instance_variable, maxwell_materials, physics_def, plastic_materials
+from .physics import COUPLINGS, FEATURES, instance_variable, maxwell_materials, physics_def, plastic_materials, shell_buckling
 
 SIGMA_SB = 5.670374419e-08
 
@@ -945,11 +945,14 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                         axis = cartesian_face(geo.bbox_of["boundary"][b], 2)
                         if axis is None or shell_surface_kind(ctx.comp.child("geometry")) not in SHELL_PLANAR_SURFACES:
                             raise SifError(f"{f.label}: use a Cartesian edge of a flat shell.")
-                        values = {**kws, f"DNU {2-axis}": 0.}
+                        rotation = f"Theta {axis+1}" if shell_buckling(ctx.step) else f"DNU {2-axis}"
+                        values = {**kws, rotation: 0.}
                         if f.get("type") == "normal":
                             values[f"U {axis+1}"] = 0.
                     if b in per and physics_def(ph.kind).id == "solid":
                         per[b] = _stack_solid_bc(per[b], values)
+                    elif b in per and ph.kind == "physics.shell":
+                        per[b].update(values)
                     else:
                         per[b] = dict(values)
         align_flow = ph.kind == "physics.spf" and any(
@@ -1291,6 +1294,18 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
         meta["mechanical_contacts"] = mechanical_contacts
     analysis = str(step.get("analysis", "modal") or "modal") if eigen else "modal"
     meta["analysis"] = analysis
+    facet_buckling = analysis == "buckling" and "shell" in active_kinds
+    if facet_buckling:
+        if nproc != 1 or shell_surface_kind(ctx.comp.child("geometry")) not in SHELL_PLANAR_SURFACES:
+            raise SifError("Use a flat mid-surface and one Elmer process for shell buckling.")
+        shell = next(ph for ph in ctx.active if ph.kind == "physics.shell")
+        explicit = [n for n in shell.children if n.enabled and n.meta.get("assignment")]
+        if any(n.kind in ("shell.pressure", "shell.symmetry") for n in explicit):
+            raise SifError("Use clamped or simply supported edges and an in-plane reference load for shell buckling.")
+        loads = [n for n in explicit if n.kind == "shell.edge_load"]
+        if not loads or any(units.evaluate(n.get("qz", "0"), ctx.params) for n in loads):
+            raise SifError("Set an in-plane Shell Edge Load with zero transverse force for buckling.")
+        meta["facet_shell_buckling"] = True
     if eigen:
         neig = int(step.get("neig", 6))
         meta["neig"] = neig
@@ -1320,7 +1335,7 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                     s.keywords["Calculate Stresses"] = False
                     if analysis != "modal":
                         _prestress_keywords(s, analysis, ctx)
-                elif analysis != "modal":
+                elif not (analysis == "modal" or pid == "shell" and facet_buckling):
                     raise SifError(f"{s.physics.label}: prestressed and buckling analyses are available for Solid "
                                    "Mechanics only")
     if nproc > 1:
@@ -1335,6 +1350,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                   "Exec Solver": "After Saving"}
     if eigen:
         out_solver["Number of EigenModes"] = int(step.get("neig", 6))
+        if facet_buckling:
+            out_solver["Eigen Vector Component"] = "complex"
     if freq and any(s.keywords.get("Harmonic Analysis") for s in solvers):
         # Elmer 9 keeps a harmonic solution as a complex mode ("<var> HarmonicMode1"): write both parts
         out_solver["Eigen Vector Component"] = "complex"

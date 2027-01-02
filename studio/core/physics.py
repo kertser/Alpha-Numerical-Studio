@@ -672,12 +672,30 @@ def _shell_symmetry(n, ctx, d=None):
     return {f"U {axis}": 0., f"DNU {axis}": 0.}
 
 
+def shell_buckling(step):
+    return step.kind == "study.eigen" and step.get("analysis") == "buckling"
+
+
+def _shell_clamped(n, ctx, d=None):
+    rotation = "Theta" if shell_buckling(ctx.step) else "DNU"
+    return {f"{variable} {i}": 0. for variable in ("U", rotation) for i in (1, 2, 3)}
+
+
+def _shell_edge_load(n, ctx, d=None):
+    keyword = "Force" if shell_buckling(ctx.step) else "Resultant Force"
+    return {f"{keyword} {i}": ctx.value(n.get("q"+axis)) for i, axis in enumerate("xyz", 1)}
+
+
 def _shell_solvers(ph, ctx):
     configuration = {"Equation": "Shell equations", "Procedure": ("ShellSolver", "ShellSolver")}
     surface = shell_surface_kind(ctx.comp.child("geometry"))
     if ctx.step.kind != "study.stationary" or surface in SHELL_PLANAR_SURFACES:
         configuration["Large Deflection"] = False
     configuration.update(ctx.solver_settings(ph, nonlin(maxit=10, tol=1e-9)))
+    if shell_buckling(ctx.step):
+        configuration.update({"Procedure": ("FacetShellSolve", "ShellSolver"),
+                              "Variable": "Shell State[U:3 Theta:3]", "Variable DOFs": 6,
+                              "Stability Analysis": True})
     if ctx.step.kind in ("study.freq", "study.time"):
         for key in [key for key in configuration if key.startswith(("Linear System", "BiCGstabl"))]:
             del configuration[key]
@@ -696,7 +714,7 @@ feature("shell.section", "Elastic Shell Section", "shsec", "feature_domain", "do
 feature("shell.local_section", "Local Shell Section", "shlocsec", "feature_domain", "domain", "material", _shell_section,
         props=[SHELL_THICKNESS], description="Set thickness on selected flat shell domains.")
 feature("shell.clamped", "Clamped Shell Edge", "shfix", "feature_boundary", "boundary", "bc",
-        lambda n, ctx, d=None: {f"{variable} {i}": 0. for variable in ("U", "DNU") for i in (1, 2, 3)})
+        _shell_clamped)
 feature("shell.simple", "Simply Supported Shell Edge", "shpin", "feature_boundary", "boundary", "bc",
         lambda n, ctx, d=None: {"U 3": 0.},
         props=[Prop("type", "In-plane displacement:", "choice", "slip",
@@ -709,7 +727,7 @@ feature("shell.pressure", "Normal Pressure", "shp", "feature_domain", "domain", 
         props=[Prop("p", "Normal pressure:", default="30[kPa]", unit="Pa", section="Load")],
         description="Positive pressure follows the mid-surface normal. The XY rectangle uses global +Z.")
 feature("shell.edge_load", "Shell Edge Load", "shq", "feature_boundary", "boundary", "bc",
-        lambda n, ctx, d=None: {f"Resultant Force {i}": ctx.value(n.get("q"+axis)) for i, axis in enumerate("xyz", 1)},
+        _shell_edge_load,
         props=[Prop("q"+axis, axis.upper()+" force per length:", default="0[N/m]", unit="N/m", section="Edge load")
                for axis in "xyz"],
         description="Force per unit edge length in global XYZ on a flat shell.")
