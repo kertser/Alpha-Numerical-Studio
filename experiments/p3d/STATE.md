@@ -252,6 +252,8 @@ Draft PR #23 pins that candidate at `b10ca8a33a840172da56eaefd57a3008b619a4b6`. 
 
 Draft PR #23 now pins `aeec4100a2a3319b530d2a6683d7dbca131dfa49`. [Source checks](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53295918844) and [Manager packages](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53295912913) passed on that SHA. The automatic [protected publication](https://github.com/kertser/Alpha-Numerical-Studio/actions/runs/53297039446) verified the four package identities and waits for owner approval. The transient contact feedback and annular acoustic work continue locally.
 
+The owner approved [signed Preview aeec410](https://github.com/kertser/Alpha-Numerical-Studio/releases/tag/studio-preview-aeec4100a2a3319b530d2a6683d7dbca131dfa49). The canonical timestamp `53297039446001` expires at `2027-01-09T12:32:19Z`. Its snapshot, targets and manifest identify the exact revision and all four package digests. The following candidate contains the 64-frame transient resistance feedback, forced radial pressure waves in a positive-radius annulus and the annular cavity eigenmodes.
+
 The local handoff archive is `/home/mike/.codex/p3d-checkpoints/c4fe-2027-01-01`. Its project index identifies the preserved scientific replays, including the failed coarse STEP mesh and the successful refined result. The tank and section-response replays preserve the original directory identity and archived solution checksums. The two entries ending in `archive-snapshot` are historical read-only copies. The existing `P3B2-review/` working files were left in place.
 
 ## Prioritized completion backlog
