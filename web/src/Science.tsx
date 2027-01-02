@@ -383,13 +383,17 @@ type BulkJouleHeatReport = {
 }
 type ContactJouleHeatReport = {
   pairs: { pair: string; label: string; source: number[]; destination: number[];
-    power_W_per_m: number; profile_sha256: string }[]
-  total_W_per_m: number
+    power_W_per_m?: number; power_W?: number; profile_sha256: string }[]
+  revolved?: boolean
+  total_W_per_m?: number
+  total_W?: number
   potential_sha256: string
   precursor_sha256: string
   partition: 'equal'
   outward_W_per_m?: number
   residual_W_per_m?: number
+  outward_W?: number
+  residual_W?: number
   reaction_boundaries?: number[]
 }
 type RadiationSurface = { label: string; boundaries: number[]; emissivity: number; area_m2: number; mean_temperature_K: number }
@@ -4544,30 +4548,37 @@ function RigidStopSummary({ report, source }: { report: RigidStopReport; source:
 }
 
 function ContactJouleHeat({ report, source }: { report: ContactJouleHeatReport; source: FieldSource }) {
+  const unit = report.revolved ? 'W' : 'W/m'
+  const suffix = report.revolved ? '_W' : '_W_per_m'
+  const outward = report.revolved ? report.outward_W : report.outward_W_per_m
+  const residual = report.revolved ? report.residual_W : report.residual_W_per_m
+  const total = (report.revolved ? report.total_W : report.total_W_per_m)!
+  const power = (pair: ContactJouleHeatReport['pairs'][number]) =>
+    (report.revolved ? pair.power_W : pair.power_W_per_m)!
   function exportPower() {
     const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'potential_sha256',
       'precursor_potential_sha256', 'profile_sha256', 'pair', 'source_edges', 'destination_edges',
-      'contact_power_W_per_m', 'source_heat_W_per_m', 'destination_heat_W_per_m', 'total_contact_heat_W_per_m',
-      'total_outward_W_per_m', 'balance_residual_W_per_m', 'reaction_edges']
+      ...['contact_power', 'source_heat', 'destination_heat', 'total_contact_heat', 'total_outward',
+        'balance_residual'].map(name => name + suffix), 'reaction_edges']
     const rows = report.pairs.map(pair => [source.run, source.revision, source.artifact, source.mesh_hash,
       report.potential_sha256, report.precursor_sha256, pair.profile_sha256, pair.pair, pair.source.join(' '),
-      pair.destination.join(' '), pair.power_W_per_m, pair.power_W_per_m/2, pair.power_W_per_m/2, report.total_W_per_m,
-      report.outward_W_per_m ?? '', report.residual_W_per_m ?? '', report.reaction_boundaries?.join(' ') ?? ''])
+      pair.destination.join(' '), power(pair), power(pair)/2, power(pair)/2, total,
+      outward ?? '', residual ?? '', report.reaction_boundaries?.join(' ') ?? ''])
     const csv = [columns, ...rows].map(values => values.map(csvCell).join(',')).join('\r\n')
     download(new Blob([csv], { type: 'text/csv' }), source.run + '-contact-joule-heat.csv')
   }
-  const total = report.outward_W_per_m
-  const balance: [string, string][] = total === undefined || report.residual_W_per_m === undefined ? [] : [
-    ['Outward heat from bulk and contacts', describe(total) + ' W/m'],
-    ['Balance residual', describe(report.residual_W_per_m) + ' W/m'],
+  const balance: [string, string][] = outward === undefined || residual === undefined ? [] : [
+    ['Outward heat from bulk and contacts', describe(outward) + ' ' + unit],
+    ['Balance residual', describe(residual) + ' ' + unit],
   ]
   return <PropertySection title="Contact Joule heat">
     <PropertyFacts rows={[
-      ['Total heat generated at contacts', describe(report.total_W_per_m) + ' W/m'],
-      ...report.pairs.map(pair => [pair.label + ' · each side', describe(pair.power_W_per_m/2) + ' W/m'] as [string, string]),
+      ['Total heat generated at contacts', describe(total) + ' ' + unit],
+      ...report.pairs.map(pair => [pair.label + ' · each side', describe(power(pair)/2) + ' ' + unit] as [string, string]),
       ...balance,
     ]} />
     <small>The contact flux is split equally between the two solids.</small>
+    {report.revolved && <small>Power includes the full revolution.</small>}
     <div className="engineering-actions"><button type="button" onClick={exportPower}>Export contact heat (CSV)</button></div>
   </PropertySection>
 }

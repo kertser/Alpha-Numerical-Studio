@@ -764,7 +764,7 @@ def test_joule_heating_through_paired_thermal_contact(tmp_path, dimension):
         a.edit("configure", node=pair, fields=dict(rth=".002[m^2*K/W]", electrical_resistance=".0015[ohm*m^2]"))
         view = a.science()
         mesh = None
-        if dimension == "2D":
+        if not spatial:
             assert not view["diagnostics"], view["diagnostics"]
             mesh = run_job(a, "generate-mesh", component=view["component"])
             joint = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
@@ -772,10 +772,11 @@ def test_joule_heating_through_paired_thermal_contact(tmp_path, dimension):
             current_density = 2/(.001+.001+.0015)
             expected = area*.0015*current_density**2
             contact_heat = result["contact_joule_heat"]
-            assert contact_heat["partition"] == "equal"
-            assert contact_heat["total_W_per_m"] == pytest.approx(expected, rel=1e-6)
-            assert contact_heat["outward_W_per_m"] == pytest.approx(2*current_density*area, rel=1e-6)
-            assert abs(contact_heat["residual_W_per_m"]) < 1e-6
+            suffix = "W" if revolved else "W_per_m"
+            assert contact_heat["partition"] == "equal" and contact_heat["revolved"] == revolved
+            assert contact_heat["total_"+suffix] == pytest.approx(expected, rel=1e-6)
+            assert contact_heat["outward_"+suffix] == pytest.approx(2*current_density*area, rel=1e-6)
+            assert abs(contact_heat["residual_"+suffix]) < 1e-6
             joint_source = result["source"]
             blob = service.artifact(dict(version=1, project=service.project, run=joint["run"],
                                          artifact=joint_source["artifact"]))
@@ -783,39 +784,40 @@ def test_joule_heating_through_paired_thermal_contact(tmp_path, dimension):
                 raw = sol.arrays(0)
                 assert contact_heat["potential_sha256"] == digest(raw["potential"].astype("<f8").tobytes())
                 assert sol.meta["contact_joule_heat"][0]["flux_density_W_m2"][0] == pytest.approx(expected/area)
-                reaction = raw["temperature loads"]
+                reaction = raw["temperature loads"]*(math.tau if revolved else 1.)
                 assert [-reaction[sol._node_mask("boundary", [face])].sum() for face in (inlet, outlet)
-                        ] == pytest.approx([1.9642857143, 9.4642857143], rel=1e-6)
+                        ] == pytest.approx([196.42857143*area, 946.42857143*area], rel=1e-6)
             print("Resistive joint", joint["run"], contact_heat, flush=True)
 
-            # Bilinear potentials give a nonuniform normal current and a quadratic joint source.
-            a.assign("ec.pot", [inlet], node=drive, V0="2[V]*(1+y/20[mm])")
-            voltage_sides = []
-            for edge in a.shape["entities"]["boundary"]:
-                x0, y0, _, x1, y1, _ = edge["bounds"]
-                if y0 == y1 and x0 != x1:
-                    base = "(1-x/35[mm])" if x0 < .009 else "((30[mm]-x)/70[mm])"
-                    factor = 1+y0/.02
-                    voltage_sides.append(a.assign("ec.pot", [edge["number"]], V0=f"{2*factor:.17g}[V]*{base}"))
-            assert len(voltage_sides) == 4
-            nonuniform = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
-            spread = nonuniform["result"]["contact_joule_heat"]
-            integral = .01*(1+.5+.25/3)
-            analytic_contact = current_density**2*.0015*integral
-            assert spread["total_W_per_m"] == pytest.approx(analytic_contact, rel=.004)
-            normal_bulk = current_density**2*.002*integral
-            tangent_bulk = .01*50**2*sum(
-                sigma*length*(v0*v0+v0*v1+v1*v1)/3 for sigma, length, v0, v1 in
-                ((10., .01, 2., 10/7), (20., .02, 4/7, 0.)))
-            assert nonuniform["result"]["bulk_joule_heat"]["generated"] == pytest.approx(
-                normal_bulk+tangent_bulk, rel=.002)
-            assert spread["outward_W_per_m"] == pytest.approx(
-                analytic_contact+normal_bulk+tangent_bulk, rel=1.5e-4)
-            assert abs(spread["residual_W_per_m"]) < 3e-4
-            print("Graded contact", nonuniform["run"], spread, flush=True)
-            for node in voltage_sides:
-                a.edit("remove-input", node=node)
-            a.assign("ec.pot", [inlet], node=drive, V0="2[V]")
+            if not revolved:
+                # Bilinear potentials give a nonuniform normal current and a quadratic joint source.
+                a.assign("ec.pot", [inlet], node=drive, V0="2[V]*(1+y/20[mm])")
+                voltage_sides = []
+                for edge in a.shape["entities"]["boundary"]:
+                    x0, y0, _, x1, y1, _ = edge["bounds"]
+                    if y0 == y1 and x0 != x1:
+                        base = "(1-x/35[mm])" if x0 < .009 else "((30[mm]-x)/70[mm])"
+                        factor = 1+y0/.02
+                        voltage_sides.append(a.assign("ec.pot", [edge["number"]], V0=f"{2*factor:.17g}[V]*{base}"))
+                assert len(voltage_sides) == 4
+                nonuniform = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+                spread = nonuniform["result"]["contact_joule_heat"]
+                integral = .01*(1+.5+.25/3)
+                analytic_contact = current_density**2*.0015*integral
+                assert spread["total_W_per_m"] == pytest.approx(analytic_contact, rel=.004)
+                normal_bulk = current_density**2*.002*integral
+                tangent_bulk = .01*50**2*sum(
+                    sigma*length*(v0*v0+v0*v1+v1*v1)/3 for sigma, length, v0, v1 in
+                    ((10., .01, 2., 10/7), (20., .02, 4/7, 0.)))
+                assert nonuniform["result"]["bulk_joule_heat"]["generated"] == pytest.approx(
+                    normal_bulk+tangent_bulk, rel=.002)
+                assert spread["outward_W_per_m"] == pytest.approx(
+                    analytic_contact+normal_bulk+tangent_bulk, rel=1.5e-4)
+                assert abs(spread["residual_W_per_m"]) < 3e-4
+                print("Graded contact", nonuniform["run"], spread, flush=True)
+                for node in voltage_sides:
+                    a.edit("remove-input", node=node)
+                a.assign("ec.pot", [inlet], node=drive, V0="2[V]")
         else:
             assert any(row["code"] == "joule-resistive-contact" for row in view["issue_refs"].values())
         a.edit("configure", node=pair, fields=dict(electrical_resistance="0[ohm*m^2]"))
@@ -889,3 +891,52 @@ def test_joule_heating_through_paired_thermal_contact(tmp_path, dimension):
                 assert generated["checksum"] == digest(arrays["joule heating"].astype("<f8").tobytes())
                 print(dimension, dt, float(np.max(np.abs(arrays["temperature"]-before["temperature"]-2*dt))),
                       row["heat_rate"], generated["generated"], frame["thermal_reaction"][reaction], flush=True)
+
+
+def test_radial_resistive_contact_joule_heating(tmp_path):
+    inner, joint, outer, height = .02, .03, .045, .02
+    contact_resistance = .0015
+    area = math.tau*joint*height
+    resistance = [math.log(end/start)/(math.tau*height*sigma)
+                  for start, end, sigma in ((inner, joint, 10.), (joint, outer, 20.))]
+    current = 2/(sum(resistance)+contact_resistance/area)
+    with Service.blank(tmp_path/"radial-joule-contact") as service:
+        a = Author(service)
+        a.edit("component", dimension="2Daxi")
+        a.insert("rectangle", x="20[mm]", w="10[mm]", h="20[mm]")
+        a.insert("rectangle", x="30[mm]", w="15[mm]", h="20[mm]")
+        finalizer = next(row["node"] for row in a.snap["nodes"] if row["kind"] == "geom.finalize")
+        a.edit("configure", node=finalizer, fields={"action": "none"})
+        a.prepare()
+        a.interface("ec")
+        a.interface("ht")
+        a.interface("mp.jh")
+        a.interface("stationary")
+        a.size("2[mm]")
+        domains = sorted(a.shape["entities"]["domain"], key=lambda row: row["bounds"][0])
+        for body, sigma, k in zip(domains, (10, 20), (6, 12), strict=True):
+            a.assign("material", [body["number"]], sigma=f"{sigma}[S/m]", k=f"{k}[W/(m*K)]",
+                     rho="1000[kg/m^3]", Cp="1000[J/(kg*K)]")
+        left, right = (next(edge["number"] for edge in a.shape["entities"]["boundary"]
+                            if all(abs(edge["bounds"][axis]-radius)<1e-9 for axis in (0, 3)))
+                       for radius in (inner, outer))
+        a.assign("ec.pot", [left], V0="2[V]")
+        a.assign("ec.ground", [right])
+        a.assign("ht.temperature", [left, right], T0="300[K]")
+        pair, = (row["node"] for row in a.snap["nodes"] if row["kind"] == "pair.identity")
+        a.edit("configure", node=pair, fields={"rth": ".002[m^2*K/W]", "electrical_resistance": ".0015[ohm*m^2]"})
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])
+        job = run_job(a, "compute", study=view["study"], mesh=mesh["run"])
+        result = job["result"]
+        assert result["convergence"] == "converged"
+        electrical, = result["electrical_contacts"]
+        assert electrical["current"] == pytest.approx(current, rel=2e-5)
+        assert electrical["measure"] == pytest.approx(area)
+        heat = result["contact_joule_heat"]
+        assert heat["revolved"] and heat["total_W"] == pytest.approx(current**2*contact_resistance/area, rel=5e-5)
+        assert result["bulk_joule_heat"]["generated"] == pytest.approx(current**2*sum(resistance), rel=5e-4)
+        assert heat["outward_W"] == pytest.approx(current*2, rel=5e-5)
+        assert abs(heat["residual_W"]) < 2.5e-4*heat["outward_W"]
+        print("Radial contact heating", job["run"], heat, flush=True)

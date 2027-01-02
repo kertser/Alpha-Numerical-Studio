@@ -1,6 +1,7 @@
-"""Recover stationary planar contact dissipation from the two native potential traces."""
+"""Recover stationary contact dissipation from the two native section potential traces."""
 from dataclasses import dataclass
 import hashlib
+import math
 
 import numpy as np
 
@@ -14,11 +15,12 @@ class ContactHeat:
     coordinates: np.ndarray
     flux_density: np.ndarray
     power: float
+    revolved: bool
 
     def record(self):
         return dict(pair=self.pair, tangent=self.tangent, source=self.source, destination=self.destination,
                     coordinates_m=self.coordinates.tolist(), flux_density_W_m2=self.flux_density.tolist(),
-                    power_W_per_m=self.power)
+                    **({"power_W": self.power, "revolved": True} if self.revolved else {"power_W_per_m": self.power}))
 
 
 def potential_checksum(potential):
@@ -55,7 +57,7 @@ def _value(trace, x):
     return (1-local)*(1-2*local)*left + 4*local*(1-local)*middle + local*(2*local-1)*right
 
 
-def profile(mesh, potential, contact):
+def profile(mesh, potential, contact, *, revolved=False):
     xyz = mesh.nodes*mesh.scale
     value = np.asarray(potential)
     if value.shape != (len(xyz),) or not np.isfinite(value).all() or mesh.sdim != 2:
@@ -84,17 +86,29 @@ def profile(mesh, potential, contact):
         jump = _value(traces[0], flat)-_value(traces[1], flat)
         return (jump**2/resistance).reshape(np.shape(x))
 
-    # Between trace endpoints the squared jump is a quartic. Integrate it
-    # exactly and normalize the tabulated heat source to that physical power.
+    def measure(x):
+        if not revolved:
+            return np.ones_like(x)
+        radius = x if tangent == 0 else coords[0][0, 0]
+        return math.tau*radius
+
+    if revolved and (np.any(np.concatenate(coords)[:, 0] < 0) or np.max(measure(breaks)) <= 0):
+        raise ValueError("Contact heating requires a finite full-revolution contact area.")
+    # The squared jump is quartic between trace endpoints. The revolved
+    # area contributes at most one additional power of the edge coordinate.
     gauss, weights = np.polynomial.legendre.leggauss(3)
     points = left[:, None] + widths[:, None]*(gauss+1)/2
-    power = float(widths @ (density(points) @ weights)/2)
+    power = float(widths @ ((density(points)*measure(points)) @ weights)/2)
     knots = np.r_[(left[:, None]+widths[:, None]*np.arange(16)/16).ravel(), high]
     flux = density(knots)
-    sampled = float(np.sum(np.diff(knots)*(flux[1:]+flux[:-1])/2))
+    edge_weights = np.broadcast_to(measure(knots), knots.shape)
+    # The tabulated flux and the area weight both vary linearly between knots.
+    sampled = float(np.diff(knots) @ (
+        2*flux[:-1]*edge_weights[:-1] + flux[:-1]*edge_weights[1:]
+        + flux[1:]*edge_weights[:-1] + 2*flux[1:]*edge_weights[1:])/6)
     if not np.isfinite(power) or not np.isfinite(sampled) or (power > 0 and sampled <= 0):
         raise ValueError("The contact Joule heat integral could not be recovered.")
     if sampled:
         flux *= power/sampled
     return ContactHeat(contact["pair"], tangent, tuple(contact["source"]), tuple(contact["destination"]),
-                       knots, flux, power)
+                       knots, flux, power, revolved)

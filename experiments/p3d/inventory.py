@@ -873,6 +873,19 @@ def record_resistive_contact_joule_heat(rows):
                               "heat deposition remain open.")
 
 
+def record_revolved_contact_joule_heat(rows):
+    for key in ("node:pair.identity", "node:physics.ec", "node:physics.ht", "node:mp.jh", "node:results.derived"):
+        row = rows[key]
+        row["scientific"] += " and experiments/p3d/test_handoff.py::test_radial_resistive_contact_joule_heating"
+        row["interaction"] += " and experiments/p3d/design-review/p3d-revolved-resistive-joule.png"
+        row["limitation"] = row["limitation"].replace(
+            "Transient, revolved and spatial contact heat deposition remain open.",
+            "Transient and spatial contact heat deposition remain open.")
+        row["limitation"] += (" Meridional contact heat uses the checked electrical angular normalization and "
+                              "integrates the native voltage jump with the full revolution on both radial and axial "
+                              "joints. Results gives contact power and the total exterior reaction in watts.")
+
+
 def record_scheduled_joule_drive(rows):
     for key in ("node:physics.ec", "node:mp.jh", "node:study.time", "node:func.interp",
                 "node:ec.pot", "feature:ec.pot", "node:ec.ncd", "feature:ec.ncd", "node:results.derived"):
@@ -3971,6 +3984,7 @@ def inventory(main, extended, baseline):
     record_axial_current_normalization(ledger["rows"])
     record_paired_joule_heating(ledger["rows"])
     record_resistive_contact_joule_heat(ledger["rows"])
+    record_revolved_contact_joule_heat(ledger["rows"])
     record_finite_volume_ratio(ledger["rows"])
     record_scheduled_joule_drive(ledger["rows"])
     record_native_joule_source(ledger["rows"])

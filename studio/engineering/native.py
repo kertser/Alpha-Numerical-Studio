@@ -639,20 +639,23 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                 "contact-joule-evidence")
         staged = {entry["pair"]: entry for entry in contact_heat}
         require(staged.keys() == {entry["pair"] for entry in electrical_contacts}, "contact-joule-evidence")
+        revolved = bool(meta.get("axi"))
+        power_suffix = "W" if revolved else "W_per_m"
+        power_key = "power_"+power_suffix
         power = []
         for contact in electrical_contacts:
-            profile = contact_joule.profile(sol.topo, potential, contact).record()
+            profile = contact_joule.profile(sol.topo, potential, contact, revolved=revolved).record()
             transferred = staged[contact["pair"]]
             require(profile["coordinates_m"] == transferred["coordinates_m"]
                     and np.allclose(profile["flux_density_W_m2"], transferred["flux_density_W_m2"], rtol=1e-7, atol=1e-7),
                     "contact-joule-evidence")
             power.append(dict(pair=contact["pair"], label=model.by_tag(contact["pair"]).label,
                               source=contact["source"], destination=contact["destination"],
-                              power_W_per_m=transferred["power_W_per_m"], profile_sha256=digest(transferred)))
-        extra["contact_joule_heat"] = dict(pairs=power, total_W_per_m=sum(row["power_W_per_m"] for row in power),
+                              profile_sha256=digest(transferred), **{power_key: transferred[power_key]}))
+        extra["contact_joule_heat"] = dict(pairs=power, revolved=revolved,
                                            potential_sha256=contact_joule.potential_checksum(potential),
                                            precursor_sha256=meta["contact_potential_sha256"],
-                                           partition="equal")
+                                           partition="equal", **{"total_"+power_suffix: sum(row[power_key] for row in power)})
     reaction_scope = None
     enclosure = science.enclosure_nodes(model.component)
     if "ht" in physics:
@@ -679,11 +682,12 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                             ("ht.source", "ht.heatflux", "ht.radiation", "ht.enclosure")
                             for node in model.component.child("physics.ht").children):
                         summary = extra["contact_joule_heat"]
-                        outward = extra["thermal_reaction"]["outward_W_per_m"]
-                        total = summary["total_W_per_m"] + extra["bulk_joule_heat"]["generated"]
+                        outward_key = "outward_"+power_suffix
+                        outward = extra["thermal_reaction"][outward_key]
+                        total = summary["total_"+power_suffix] + extra["bulk_joule_heat"]["generated"]
                         require(np.isclose(outward, total, rtol=1e-3, atol=1e-7), "contact-joule-balance")
-                        summary.update(outward_W_per_m=outward, residual_W_per_m=total-outward,
-                                       reaction_boundaries=faces)
+                        summary.update({outward_key: outward, "residual_"+power_suffix: total-outward,
+                                        "reaction_boundaries": faces})
         laws = []
         conjugate = science.conjugate_heat(model.component)
         fluid = set(conjugate.selection.entities) if conjugate else set(mesh.bulk)

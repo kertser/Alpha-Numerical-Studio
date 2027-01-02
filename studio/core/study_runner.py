@@ -745,10 +745,13 @@ class StudyRunner:
     def _contact_heat(self, sif_args, contacts, mesh, step, job, total):
         import pyvista as pv
 
-        if mesh.sdim != 2 or self.model.component.get("sdim") != "2D" or step.kind != "study.stationary" or self.nproc != 1:
-            raise StudyRunError("Contact Joule heating requires a serial Stationary study on planar contact edges.",
+        dimension = self.model.component.get("sdim")
+        revolved = dimension == "2Daxi"
+        if mesh.sdim != 2 or dimension not in ("2D", "2Daxi") or step.kind != "study.stationary" or self.nproc != 1:
+            raise StudyRunError("Contact Joule heating requires a serial Stationary study on planar or meridional edges.",
                                 "failed", self.workdir)
-        predictor = build_sif(*sif_args, only_physics={"physics.ec"})
+        predictor = build_sif(*sif_args, only_physics={"physics.ec"},
+                              axial_current_factor=self._axial_current_factor if revolved else None)
         self.emit("message", f"{step.label}: resolving the electrical potential on both contact sides")
         with tempfile.TemporaryDirectory(prefix="contact-potential-", dir=self.workdir) as folder:
             write_case(folder, mesh.to_elmer(), predictor.text)
@@ -764,7 +767,7 @@ class StudyRunner:
                     or not np.allclose(grid.points, xyz, rtol=0, atol=1e-12*np.ptp(xyz))):
                 raise StudyRunError("The electrical contact predictor has an incompatible native mesh.", "failed", folder)
             try:
-                heat = [contact_joule.profile(mesh, potential, row) for row in contacts]
+                heat = [contact_joule.profile(mesh, potential, row, revolved=revolved) for row in contacts]
             except ValueError as error:
                 raise StudyRunError(str(error), "failed", folder) from error
             return heat, contact_joule.potential_checksum(potential)

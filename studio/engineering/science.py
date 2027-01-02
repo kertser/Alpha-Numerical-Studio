@@ -2994,11 +2994,11 @@ def issues(state, model, refs=None):
                 pair = model.by_tag(tag)
                 if pair and units.evaluate(pair.get("electrical_resistance", "0"), parameters) > 0:
                     faces = scope["entities"]["boundary"]
-                    if (not stationary or comp.get("sdim") != "2D" or int(study.get("np", 1) or 1) != 1
+                    if (not stationary or comp.get("sdim") not in ("2D", "2Daxi") or int(study.get("np", 1) or 1) != 1
                             or len(source) != 1 or len(destination) != 1 or any(
                                 cartesian_face(faces[number-1]["bounds"], 2) is None
                                 for number in source + destination)):
-                        issue("Use a serial Stationary planar study with matching Cartesian edges for contact Joule heating.",
+                        issue("Use a serial Stationary planar or meridional study with matching Cartesian edges for contact Joule heating.",
                               "joule-resistive-contact", node=pair, field="electrical_resistance")
                     else:
                         resistive_heating = True
