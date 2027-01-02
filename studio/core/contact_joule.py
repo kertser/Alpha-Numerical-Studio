@@ -602,7 +602,7 @@ def profile(mesh, potential, contact, *, revolved=False, scheduled_edge=False):
     def measure(x):
         if not revolved:
             return np.ones_like(x)
-        radius = x if tangent == 0 else xyz[all_nodes[0][0], 0]
+        radius = x if tangent == 0 else np.full_like(x, xyz[all_nodes[0][0], 0])
         return math.tau*radius
 
     if revolved and (np.any(xyz[np.concatenate(all_nodes), 0] < 0) or np.max(measure(breaks)) <= 0):

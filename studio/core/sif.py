@@ -1091,6 +1091,11 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
     independent_tables = None
     mixed_programs = None
     contact_drive = None
+    contact_feedback = bool(electrical_contacts and active_kinds == {"ec", "ht"} and any(
+        isinstance(value := material.get("Electric Conductivity"), SifValue) and "Temperature" in value.depends
+        for material in mat.values()))
+    if contact_feedback and (step.kind != "study.stationary" or nproc != 1):
+        raise SifError("Use a serial stationary study for temperature-dependent electrical conductivity at a resistive contact.")
     if electrical_contacts and step.kind == "study.time" and quasi_static_time is None and ctx.sdim in (2, 3):
         currents = next((p for p in ctx.active if p.kind == "physics.ec"), None)
         if currents is not None and any(p.kind == "physics.ht" for p in ctx.active):
@@ -1218,7 +1223,7 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
             s.keywords["Calculate Loads"] = True
         if s.physics is not None and s.physics.tag in mortar and not s.post:
             s.keywords["Apply Mortar BCs"] = True
-            if (thermal_contacts and s.physics.kind == "physics.ht"
+            if ((thermal_contacts or contact_heat) and s.physics.kind == "physics.ht"
                     or electrical_contacts and s.physics.kind == "physics.ec"):
                 s.keywords["Calculate Loads"] = True
         if mechanical_contacts and s.physics is solid_contact and not s.post:
@@ -1278,6 +1283,8 @@ def build_sif(model: Model, study: Node, step: Node, geo, n_nodes: int = 0, over
                                      for heating in contact_heat]
     if contact_drive:
         meta["contact_joule_drive"] = contact_drive
+    if contact_feedback:
+        meta["contact_conductivity_feedback"] = True
     if contact_ambient_radiation:
         meta["contact_ambient_radiation"] = "newton"
     if mechanical_contacts:

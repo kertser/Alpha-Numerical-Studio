@@ -637,7 +637,7 @@ class StudyRunner:
                             predictor_potential = None
                             if (sif.meta.get("electrical_contacts")
                                     and {self.model.by_tag(tag).kind for tag in sif.meta["physics"]} ==
-                                    {"physics.ec", "physics.ht"}):
+                                    {"physics.ec", "physics.ht"} and not sif.meta.get("contact_conductivity_feedback")):
                                 joint_heat, predictor_hash, predictor_potential = self._contact_heat(
                                     sif_args, sif.meta["electrical_contacts"], mesh, step, job, total,
                                     sif.meta.get("contact_joule_drive"))
@@ -666,6 +666,8 @@ class StudyRunner:
                                 live["times"] = [t / tfac for t in live.get("times", [])]
                                 self.emit("live", (folder, live))
                             rs = self._run_elmer(folder, step, job, total, solver_variables(sif.text), circuit_sources(sif.text))
+                            if sif.meta.get("contact_conductivity_feedback"):
+                                sif, rs = self._contact_feedback(sif_args, options, mesh, step, folder, sif, rs, job, total)
                             if automatic:
                                 sif, rs = self._automatic_contact(
                                     sif_args, options, mesh, step, folder, sif, rs, automatic[0], job, total)
@@ -752,6 +754,51 @@ class StudyRunner:
             shutil.rmtree(load_work, ignore_errors=True)
         self.emit("message", f"Solution time: {time.time() - t_start:.1f} s")
         return self.folders
+
+    def _contact_feedback(self, sif_args, options, mesh, step, folder, sif, result, job, total):
+        contacts = sif.meta["electrical_contacts"]
+        revolved = sif.meta["axi"]
+        iteration_options = dict(options, initial_restart=True, continuation="save")
+        previous = None
+        history = []
+        for iteration in range(25):
+            status, diagnostics = judge_run(result, sif.meta, folder, step.label)
+            if status != "converged":
+                message = "A stationary contact conductivity iteration did not converge."
+                raise StudyRunError(message, status, folder, diagnostics or [message])
+            potential = Solution(folder, sif.meta).arrays(0).get("potential")
+            if potential is None or potential.shape != (len(mesh.nodes),) or not np.isfinite(potential).all():
+                raise StudyRunError("The contact feedback solve did not return its native potential.", "failed", folder)
+            try:
+                heat = [contact_joule.profile(mesh, potential, row, revolved=revolved) for row in contacts]
+            except ValueError as error:
+                raise StudyRunError(str(error), "failed", folder, [str(error)]) from error
+            checksum = contact_joule.potential_checksum(potential)
+            change = float(np.max(abs(potential-previous))) if previous is not None else None
+            history.append(dict(iteration=iteration, power=sum(profile.power for profile in heat),
+                                potential_sha256=checksum, maximum_potential_change_V=change))
+            tolerance = 1e-10 + 1e-10*float(np.ptp(potential))
+            if change is not None and change <= tolerance:
+                sif.meta["contact_conductivity_feedback"] = dict(history=history, potential_tolerance_V=tolerance)
+                return sif, result
+            if iteration == 24:
+                break
+            previous = potential.copy()
+            restart = os.path.join(folder, "mesh", "restart.result")
+            if not os.path.isfile(restart):
+                raise StudyRunError("The contact feedback iteration did not save its native restart.", "failed", folder)
+            # write_case replaces the solved VTU. Preserve the native state before staging the new deck.
+            with tempfile.TemporaryDirectory(prefix="contact-feedback-", dir=self.workdir) as staging:
+                saved = os.path.join(staging, "restart.result")
+                shutil.copyfile(restart, saved)
+                sif = build_sif(*sif_args, **iteration_options, contact_heat=heat)
+                sif.meta["contact_potential_sha256"] = checksum
+                write_case(folder, mesh.to_elmer(), sif.text)
+                shutil.copyfile(saved, os.path.join(folder, "mesh", "initial.result"))
+            self.emit("message", f"{step.label}: updating contact heat from the coupled potential ({iteration+1})")
+            result = self._run_elmer(folder, step, job, total, solver_variables(sif.text))
+        message = "Stationary contact heat and temperature-dependent conductivity did not reach a fixed point."
+        raise StudyRunError(message, "not converged", folder, [message])
 
     def _contact_heat(self, sif_args, contacts, mesh, step, job, total, drive=None):
         dimension = self.model.component.get("sdim")

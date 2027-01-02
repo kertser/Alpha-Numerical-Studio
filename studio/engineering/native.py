@@ -807,6 +807,20 @@ def measure(folder, model, mesh, intent, work, cancel=lambda: False):
                                            potential_sha256=contact_joule.potential_checksum(contact_reference_potential),
                                            precursor_sha256=meta["contact_potential_sha256"],
                                            partition=partition, **{"total_"+power_suffix: sum(row[power_key] for row in power)})
+        if feedback := meta.get("contact_conductivity_feedback"):
+            history, tolerance = feedback["history"], feedback["potential_tolerance_V"]
+            require(not timed and contact_drive is None and 2 <= len(history) <= 25
+                    and [row["iteration"] for row in history] == list(range(len(history)))
+                    and all(math.isfinite(row["power"]) and row["power"] >= 0 for row in history)
+                    and tolerance == 1e-10 + 1e-10*float(np.ptp(contact_reference_potential))
+                    and 0 <= history[-1]["maximum_potential_change_V"] <= tolerance
+                    and history[-1]["potential_sha256"] == contact_report["potential_sha256"]
+                    and history[-2]["potential_sha256"] == contact_report["precursor_sha256"]
+                    and np.isclose(history[-1]["power"], contact_report["total_"+power_suffix], rtol=1e-7, atol=1e-10),
+                    "contact-conductivity-feedback-evidence")
+            contact_report["conductivity_feedback"] = dict(iterations=len(history),
+                initial_contact_power=history[0]["power"], potential_tolerance_V=tolerance,
+                maximum_potential_change_V=history[-1]["maximum_potential_change_V"])
         extra["contact_joule_heat"] = contact_report
         if timed:
             capacity_laws = {domain: law["samples"] for material in model.component.child("materials").children

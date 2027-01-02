@@ -722,6 +722,94 @@ def test_paired_electrical_contact_resistance(tmp_path, dimension):
 
 
 @pytest.mark.parametrize("dimension", ("2D", "2Daxi", "3D"))
+def test_stationary_contact_conductivity_feedback(tmp_path, dimension):
+    import numpy as np
+    from studio.engineering.fields import solution_archive
+
+    spatial, revolved = dimension == "3D", dimension == "2Daxi"
+    voltage, resistance = 1.15, .00015
+    half_length = .03*np.log(1.5) if revolved else .01
+    area = math.tau*.03*.01 if revolved else .0001 if spatial else .01
+    lower, upper = (.02, .045) if revolved else (0., .02)
+
+    # Use electric potential as the independent variable on each half.
+    # Heat conservation gives the same temperature law in x and in the transformed radial coordinate.
+    def profile(current_density):
+        v = np.linspace(0., (voltage-current_density*resistance)/2, 32769)
+        ratio = np.exp(-.8*v*(voltage-v))
+        return v, ratio, 80*ratio
+
+    lo, hi = 0., voltage/resistance
+    for _ in range(55):
+        current_density = (lo+hi)/2
+        v, _, conductivity = profile(current_density)
+        if np.trapezoid(conductivity, v) > current_density*half_length:
+            lo = current_density
+        else:
+            hi = current_density
+    v, ratio, conductivity = profile(current_density)
+    distance = np.r_[0., np.cumsum((conductivity[1:]+conductivity[:-1])*np.diff(v)/(2*current_density))]
+    expected_current = area*current_density
+    expected_power = area*current_density**2*resistance
+
+    with Service.blank(tmp_path/"conductivity-feedback") as service:
+        a = Author(service)
+        a.edit("component", dimension=dimension)
+        for interface in ("ht", "ec", "mp.jh", "stationary"):
+            a.interface(interface)
+        if revolved:
+            a.insert("rectangle", x="20[mm]", w="10[mm]", h="10[mm]")
+            a.insert("rectangle", x="30[mm]", w="15[mm]", h="10[mm]")
+        else:
+            shape = "block" if spatial else "rectangle"
+            section = dict(h="10[mm]", **({"d": "10[mm]"} if spatial else {}))
+            a.insert(shape, w="10[mm]", **section)
+            a.insert(shape, x="10[mm]", w="10[mm]", **section)
+        finalizer = next(row["node"] for row in a.snap["nodes"] if row["kind"] == "geom.finalize")
+        a.edit("configure", node=finalizer, fields=dict(action="none"))
+        a.prepare()
+        pair, = (row["node"] for row in a.snap["nodes"] if row["kind"] == "pair.identity")
+        a.edit("configure", node=pair, fields=dict(electrical_resistance=f"{resistance}[ohm*m^2]"))
+        a.edit("define", kind="func.interp", name="jointSigma", argument="temperature", argument_unit="K",
+               output_unit="S/m", table=[dict(x="280[K]", y="112[S/m]"), dict(x="345[K]", y="8[S/m]")])
+        a.assign("material", [1, 2], k="1[W/(m*K)]", rho="1000[kg/m^3]", Cp="1000[J/(kg*K)]", sigma="jointSigma(T)")
+        a.assign("ht.init", T0="300[K]")
+        left, right = (next(row["number"] for row in a.shape["entities"]["boundary"]
+                            if max(abs(row["bounds"][axis]-x) for axis in (0, 3)) < 1e-9) for x in (lower, upper))
+        a.assign("ec.ground", [left])
+        a.assign("ec.pot", [right], V0=f"{voltage}[V]")
+        a.assign("ht.temperature", [left, right], T0="300[K]")
+        a.size("2[mm]" if spatial else ".45[mm]")
+        view = a.science()
+        assert not view["diagnostics"], view["diagnostics"]
+        mesh = run_job(a, "generate-mesh", component=view["component"])["run"]
+        job = run_job(a, "compute", study=view["study"], mesh=mesh)
+        result = job["result"]
+        heat, contact = result["contact_joule_heat"], result["electrical_contacts"][0]
+        suffix = "W" if revolved or spatial else "W_per_m"
+        assert abs(contact["current"]) == pytest.approx(expected_current, rel=.002)
+        assert heat["total_"+suffix] == pytest.approx(expected_power, rel=.002)
+        assert heat["outward_"+suffix] == pytest.approx(voltage*expected_current, rel=.002)
+        assert abs(heat["residual_"+suffix]) < .0001*expected_power
+        feedback, source = heat["conductivity_feedback"], result["source"]
+        assert feedback["iterations"] >= 3 and feedback["initial_contact_power"] > 1.05*heat["total_"+suffix]
+        assert feedback["maximum_potential_change_V"] <= feedback["potential_tolerance_V"]
+        blob = service.artifact(dict(version=1, project=service.project, run=job["run"], artifact=source["artifact"]))
+        with solution_archive(blob, source) as sol:
+            x = sol.topo.nodes[:, 0]*sol.scale
+            path = (.03*np.minimum(np.log(x/lower), np.log(upper/x)) if revolved else np.minimum(x, upper-x))
+            true_v = np.interp(path, distance, v)
+            true_T = np.interp(path, distance, 300+50*(1-ratio))
+            left_body = sol._node_mask("domain", [1])
+            np.testing.assert_allclose(sol.arrays(0)["potential"], np.where(left_body, true_v, voltage-true_v), atol=.0005)
+            np.testing.assert_allclose(sol.evaluate("T", 0), true_T, rtol=0, atol=.02)
+            trace = sol.meta["contact_conductivity_feedback"]["history"]
+            assert trace[-1]["potential_sha256"] == heat["potential_sha256"]
+            assert trace[-2]["potential_sha256"] == heat["precursor_sha256"]
+        print("Conductivity feedback", dimension, job["run"], heat, flush=True)
+
+
+@pytest.mark.parametrize("dimension", ("2D", "2Daxi", "3D"))
 def test_joule_heating_through_paired_thermal_contact(tmp_path, dimension):
     import numpy as np
     from studio.engineering.contracts import digest

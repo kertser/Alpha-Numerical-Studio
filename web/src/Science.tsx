@@ -404,6 +404,8 @@ type ContactJouleHeatReport = {
   potential_sha256: string
   precursor_sha256: string
   partition: 'equal' | 'prescribed'
+  conductivity_feedback?: { iterations: number; initial_contact_power: number;
+    potential_tolerance_V: number; maximum_potential_change_V: number }
   outward_W_per_m?: number
   residual_W_per_m?: number
   outward_W?: number
@@ -4865,6 +4867,7 @@ function contactHeatRows(report: ContactJouleHeatReport, source: FieldSource) {
   const fraction = (pair: ContactJouleHeatReport['pairs'][number]) => pair.source_fraction ?? .5
   const { voltage_terminals: terminals, voltage_programs: programs, drive_programs: mixed } = report
   const traceFit = report.pairs.some(pair => pair.maximum_trace_error_V !== undefined)
+  const feedback = report.conductivity_feedback
   const columns = ['run', 'revision', 'artifact_sha256', 'mesh_sha256', 'potential_sha256',
     'precursor_potential_sha256', 'profile_sha256', 'pair', 'source_' + entities, 'destination_' + entities,
     ...['contact_power', 'source_heat', 'destination_heat', 'total_contact_heat', 'total_outward',
@@ -4876,7 +4879,9 @@ function contactHeatRows(report: ContactJouleHeatReport, source: FieldSource) {
     ...(mixed ? mixed.flatMap(({ quantity }, i) => [`program_${i+1}_table`, `program_${i+1}_${quantity}`]) : []),
     ...(terminals ? ['terminal_difference_V', 'reference_terminal_difference_V', ...terminals.flatMap((_, i) =>
       ['name', 'tag', 'table', 'voltage_V'].map(key => `terminal_${i+1}_${key}`))] : []),
-    ...(report.current_density_table ? ['current_density_table', 'current_density_A_m2', 'reference_current_density_A_m2'] : [])]
+    ...(report.current_density_table ? ['current_density_table', 'current_density_A_m2', 'reference_current_density_A_m2'] : []),
+    ...(feedback ? ['conductivity_feedback_solves', 'initially_recovered_contact_power'+suffix,
+      'maximum_feedback_potential_change_V', 'feedback_potential_tolerance_V'] : [])]
   const rows = report.pairs.map(pair => [source.run, source.revision, source.artifact, source.mesh_hash,
     report.potential_sha256, report.precursor_sha256, pair.profile_sha256, pair.pair, pair.source.join(' '),
     pair.destination.join(' '), power(pair), power(pair)*fraction(pair), power(pair)*(1-fraction(pair)), total,
@@ -4888,7 +4893,9 @@ function contactHeatRows(report: ContactJouleHeatReport, source: FieldSource) {
     ...(mixed ? mixed.flatMap(({ table, value }) => [table, value]) : []),
     ...(terminals ? [report.voltage_V, report.reference_voltage_V, ...terminals.flatMap(terminal =>
       [terminal.label, terminal.tag, terminal.table ?? '', terminal.voltage_V])] : []),
-    ...(report.current_density_table ? [report.current_density_table, report.current_density_A_m2, report.reference_current_density_A_m2] : [])])
+    ...(report.current_density_table ? [report.current_density_table, report.current_density_A_m2, report.reference_current_density_A_m2] : []),
+    ...(feedback ? [feedback.iterations, feedback.initial_contact_power,
+      feedback.maximum_potential_change_V, feedback.potential_tolerance_V] : [])])
   return {columns, rows}
 }
 
@@ -4905,6 +4912,7 @@ function ContactJouleHeat({ report, source, series, format, showFrame }: {
   const fraction = (pair: ContactJouleHeatReport['pairs'][number]) => pair.source_fraction ?? .5
   const { voltage_terminals: terminals, voltage_programs: programs, drive_programs: mixed } = report
   const traceFit = report.pairs.some(pair => pair.maximum_trace_error_V !== undefined)
+  const feedback = report.conductivity_feedback
   const history = (series ?? []).flatMap((frame, index) => {
     const sample = frame.contact_joule_heat
     const time = frame.source.quantity.study === 'time' ? frame.source.quantity.time_s : undefined
@@ -4933,6 +4941,11 @@ function ContactJouleHeat({ report, source, series, format, showFrame }: {
   return <PropertySection title="Contact Joule heat">
     <PropertyFacts rows={[
       ['Total heat generated at contacts', describe(total) + ' ' + unit],
+      ...(feedback ? [
+        ['Conductivity feedback', `${feedback.iterations} coupled solves`],
+        ['Contact power inferred before feedback', describe(feedback.initial_contact_power) + ' ' + unit],
+        ['Final potential change', `${describe(feedback.maximum_potential_change_V)} V`],
+      ] as [string, string][] : []),
       ...(terminals?.map((terminal): [string, string] => [terminal.label + (terminal.table ? ' · ' + terminal.table : ''),
         describe(terminal.voltage_V) + ' V']) ?? []),
       ...(programs?.map((program): [string, string] => [program.table + ' · voltage table',

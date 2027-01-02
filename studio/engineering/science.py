@@ -3298,12 +3298,18 @@ def issues(state, model, refs=None):
                 law = temperature_table(model, material.get("values").get(key, ""), key)
                 if not law or key == "E" and not expansion:
                     continue
+                if key == "sigma" and resistive_heating and transient:
+                    issue("Use a stationary study for temperature-dependent electrical conductivity at a resistive contact.",
+                          "contact-conductivity-feedback-study", node=material, field=key)
                 label = "Young’s modulus" if key == "E" else name.replace("-", " ")
                 if key not in ("mu", "E") and configs and any(c.get("physics") == h.tag and c.get("nl_maxit") == 1 for c in configs.children):
                     issue(f"Temperature-dependent {label} needs nonlinear iterations.",
                           name+"-needs-nonlinear-iterations", node=study, field="solver")
                 lo, hi = law["interval_K"]
-                for node, regions in prescribed:
+                initial_feedback = ([(initial, {item["number"] for item in scope["entities"]["domain"]})]
+                                    if key == "sigma" and resistive_heating and not transient and initial and initial.enabled
+                                    else [])
+                for node, regions in prescribed + initial_feedback:
                     if regions.intersection(material.selection.entities):
                         temperature = heat_facts.get(node.tag, {}).get("T0", {})
                         if temperature.get("variable") == "t":
@@ -3426,9 +3432,6 @@ def issues(state, model, refs=None):
         if electrical and values.get("sigma"):
             conductivity = material_facts.get(node.tag, {}).get("sigma")
             if conductivity and conductivity.get("variable") == "T":
-                if resistive_heating:
-                    issue("Use temperature-independent electrical conductivity for contact Joule heating.",
-                          "joule-resistive-conductivity", node=node, field="sigma")
                 continue  # temperature_table verified every knot of the piecewise linear law.
             if (conductivity["si"] if conductivity else float(values["sigma"])) <= 0:
                 issue(f"Domain {i} requires positive electrical conductivity", "nonpositive",
